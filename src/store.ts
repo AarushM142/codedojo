@@ -38,15 +38,18 @@ const empty: State = { name: "", marker: true, showSample: true, sessions: {}, a
 
 let state = empty;
 let blocked = false;
+/** The text storage held when this tab last read or wrote it. */
+let seen: string | null = null;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 /** Another tab may have written since we last looked, so storage is the truth and this copy is not. */
 function reread() {
   if (blocked) return;
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(KEY);
+    raw = seen = localStorage.getItem(KEY);
     state = readable(JSON.parse(raw ?? "{}"));
   } catch {
     state = empty;
@@ -59,12 +62,26 @@ export const getState = () => state;
 export function mutate(change: (s: State) => Partial<State>) {
   reread();
   state = { ...state, ...change(state) };
-  // Storage full or blocked: keep working in memory.
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { blocked = true; }
+  // Storage full or blocked: keep working in memory, until a write succeeds again.
+  // Not once another tab has saved: this copy lacks that work, so writing it would erase it.
+  if (!overtaken()) {
+    try {
+      const text = JSON.stringify(state);
+      localStorage.setItem(KEY, text);
+      seen = text;
+      blocked = false;
+    } catch { blocked = true; }
+  }
   tell();
 }
 export const setState = (next: Partial<State>) => mutate(() => next);
-export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, getState);
+export const useStore = () => useSyncExternalStore(subscribe, getState);
+/** True while the latest work is only in this page, because the browser would not store it. */
+export const unsaved = () => blocked;
+export const useUnsaved = () => useSyncExternalStore(subscribe, unsaved);
+/** True when another tab has saved since this one could not. From then on this tab saves nothing. */
+export const overtaken = () => { try { return blocked && localStorage.getItem(KEY) !== seen; } catch { return false; } };
+export const useOvertaken = () => useSyncExternalStore(subscribe, overtaken);
 
 export const originals = (id: string): FileMap => Object.fromEntries(byId(id)!.files.map((f) => [f.name, f.source]));
 

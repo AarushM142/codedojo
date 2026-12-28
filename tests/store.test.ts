@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BIG_PASTE, getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, stripTrap, trapCode, updateSession, verdict } from "../src/store";
+import { BIG_PASTE, getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, stripTrap, trapCode, overtaken, unsaved, updateSession, verdict } from "../src/store";
 import { ownRows } from "../src/proof";
 import type { Round } from "../src/types";
 
@@ -146,5 +146,37 @@ describe("several tabs", () => {
     expect(openElsewhere(getState())).toBe(false);
     releaseRound();
     expect(getState().open).toBeNull();
+  });
+});
+
+describe("storage that is full", () => {
+  it("a change that cannot be saved is kept in memory and reported, until a later write succeeds", () => {
+    expect(unsaved()).toBe(false);
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    run(); run();
+    expect(unsaved()).toBe(true);
+    expect(sessionOf("saved").runs).toBe(2);
+    full.mockRestore();
+    run();
+    expect(unsaved()).toBe(false);
+    expect(JSON.parse(localStorage[KEY]).sessions.saved.runs).toBe(3);
+  });
+});
+
+describe("a tab that could not save, while another tab did", () => {
+  it("does not write over the other tab's work once there is room again", () => {
+    run();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    run();
+    full.mockRestore();
+    expect(overtaken()).toBe(false);
+    const other = JSON.parse(localStorage[KEY]);
+    other.drafts.own = { code: "from the other tab", calls: "" };
+    localStorage[KEY] = JSON.stringify(other);
+    expect(overtaken()).toBe(true);
+    run(); run();
+    expect(localStorage[KEY]).toBe(JSON.stringify(other));
+    expect(unsaved()).toBe(true);
+    expect(sessionOf("saved").runs).toBe(4);
   });
 });
