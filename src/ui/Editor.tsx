@@ -6,6 +6,7 @@ import { indentWithTab } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
+import { stripTrap, trapCode } from "../store";
 
 const colours = HighlightStyle.define([
   { tag: [t.lineComment, t.blockComment], color: "#59708f" },
@@ -17,7 +18,8 @@ const colours = HighlightStyle.define([
   { tag: t.function(t.variableName), color: "#2c49a0" },
 ]);
 
-interface Props { file: string; value: string; readOnly: boolean; onChange(v: string): void; onPaste?(text: string): void; onCopy?(text: string): void }
+/** trap: the session token. When set, copied function code carries the hidden line and a paste loses it. */
+interface Props { file: string; value: string; readOnly: boolean; trap?: string; onChange(v: string): void; onPaste?(text: string): void; onCopy?(text: string): void }
 
 /** What CodeMirror puts on the clipboard: the selections, or whole lines when nothing is selected. */
 const selected = ({ state }: EditorView) => {
@@ -32,6 +34,8 @@ export function Editor(props: Props) {
   latest.current = props;
 
   useEffect(() => {
+    // Takes the hidden line out of pasted text, but only where a trap is set.
+    const clean = (text: string) => (latest.current.trap ? stripTrap(text) : text);
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
@@ -53,11 +57,20 @@ export function Editor(props: Props) {
             return true;
           }),
           EditorView.updateListener.of((u) => { if (u.docChanged) latest.current.onChange(u.state.doc.toString()); }),
+          EditorView.clipboardInputFilter.of((text) => clean(text)),
           EditorView.domEventHandlers({
-            copy(_, v) { latest.current.onCopy?.(selected(v)); return false; },
+            copy(e, v) {
+              const text = selected(v), token = latest.current.trap;
+              latest.current.onCopy?.(text);
+              const out = token ? trapCode(text, token) : text;
+              if (out === text || !e.clipboardData) return false;
+              e.clipboardData.setData("text/plain", out);
+              e.preventDefault();
+              return true;
+            },
             cut(_, v) { latest.current.onCopy?.(selected(v)); return false; },
-            paste(e) { if (!latest.current.readOnly) latest.current.onPaste?.(e.clipboardData?.getData("text/plain") ?? ""); return false; },
-            drop(e) { if (!latest.current.readOnly) latest.current.onPaste?.(e.dataTransfer?.getData("text/plain") ?? ""); return false; },
+            paste(e) { if (!latest.current.readOnly) latest.current.onPaste?.(clean(e.clipboardData?.getData("text/plain") ?? "")); return false; },
+            drop(e) { if (!latest.current.readOnly) latest.current.onPaste?.(clean(e.dataTransfer?.getData("text/plain") ?? "")); return false; },
           }),
         ],
       }),
