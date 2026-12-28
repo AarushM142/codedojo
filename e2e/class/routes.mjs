@@ -71,6 +71,8 @@ for (let i = 0; i < tileCount; i++) {
   await page.getByRole("heading", { name: "Broken apps" }).waitFor();
   const href = await page.locator("main a.tile").nth(i).getAttribute("href");
   await page.locator("main a.tile").nth(i).click();
+  // The Practise heading stays up until the app is drawn, so wait for it to go. If it never does, the check below fails.
+  await page.locator("main h1", { hasText: /^Practise$/ }).waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
   await page.locator("main h1").first().waitFor({ timeout: 10000 });
   ok(new URL(page.url()).hash === href && (await page.locator("main h1").first().innerText()) !== "Practise", `the Practise tile ${href} opens its app`);
 }
