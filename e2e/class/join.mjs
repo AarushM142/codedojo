@@ -125,6 +125,26 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
   await context.close();
 }
 
+// --- The page's states at the phone and tablet widths: empty, then loading while the join is sent.
+for (const width of [375, 768]) {
+  const { context, page } = await newPage(width);
+  await openJoin(page);
+  await shot(page, `join-${width}-empty`);
+  await fill(page, "Class code", OPEN);
+  await fill(page, "Your name", `Width ${width}`);
+  await page.route("**/api/join", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await submit(page);
+  await page.getByRole("button", { name: "Joining..." }).waitFor();
+  await shot(page, `join-${width}-loading`);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  await page.unroute("**/api/join");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `no page scrolls sideways at ${width} pixels`);
+  await context.close();
+}
+
 // --- The same browser comes back: the same student, and no name is asked.
 const grace = await newPage(1440);
 await openJoin(grace.page);
