@@ -55,6 +55,8 @@ function readStore(): Store {
 function writeStore(store: Store): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
+    // Same name as ACCOUNT_EVENT in src/account.ts. It is written here, not imported, to avoid an import cycle.
+    window.dispatchEvent(new Event("codedojo:account"));
     return true;
   } catch {
     return false;

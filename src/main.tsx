@@ -14,6 +14,7 @@ import { Recover } from "./ui/Recover";
 import { StorageNotice } from "./ui/StorageNotice";
 import { openElsewhere, useStore } from "./store";
 import { ready as libraryReady } from "./library/ready";
+import { currentAccount, onAccountChange, type Account } from "./account";
 
 /** The knot, the mark of Code Dojo. Its colours are the brand's ink and accent. */
 function Knot() {
@@ -42,8 +43,22 @@ function RoundOpen() {
   );
 }
 
+/** Whether this browser holds a teacher session or a joined class. Read from storage only, and kept up to date. */
+function useAccount(): Account {
+  const [account, setAccount] = useState(currentAccount);
+  useEffect(() => onAccountChange(() => setAccount(currentAccount())), []);
+  return account;
+}
+
+/** The menu's Log out. The session code loads here, only when someone presses it. */
+async function logOut() {
+  const { logOutHere } = await import("./class/session");
+  await logOutHere();
+}
+
 function App() {
   const [hash, setHash] = useState(location.hash);
+  const account = useAccount();
   useEffect(() => {
     const f = () => { setHash(location.hash); scrollTo(0, 0); };
     addEventListener("hashchange", f);
@@ -71,6 +86,10 @@ function App() {
           <a href="#/teach" aria-current={["teach", "instructor"].includes(page) ? "page" : undefined}>Teach a class</a>
           <a className="join" href="#/join" aria-current={["join", "class"].includes(page) ? "page" : undefined}>Join a class</a>
           {libraryReady && <a href="#/library" aria-current={page === "library" ? "page" : undefined}>Library</a>}
+          {account.teacher || account.student
+            ? <a href="#/settings" aria-current={page === "settings" ? "page" : undefined}>Settings</a>
+            : <a href="#/teach">Log in</a>}
+          {account.teacher && <button type="button" onClick={logOut}>Log out</button>}
         </nav>
       </header>
       <StorageNotice />

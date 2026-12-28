@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { PageProps } from "../index";
-import { accessToken, signInWithGoogle, signOut, supabase } from "../session";
+import { accessToken, logOutHere, signInWithGoogle, supabase } from "../session";
+import { onAccountChange, takeNotice, type Notice } from "../../account";
 import Classes from "./Classes";
 import "./teach.css";
 
 const FAILED = "Google sign-in did not finish. Try again.";
 const COULD_NOT_OPEN = "Could not open Google. Check your connection and try again.";
-
-interface Notice { tone: "alert" | "status"; text: string }
 
 /** `#/teach`: signed out, the Google button. Signed in, the instructor's classes. */
 export default function SignIn(_props: PageProps) {
@@ -15,7 +14,11 @@ export default function SignIn(_props: PageProps) {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [changed, setChanged] = useState(0);
   const alertRef = useRef<HTMLParagraphElement>(null);
+
+  // A sign-in or sign-out anywhere (this tab, another tab, or a dead session found later) checks again.
+  useEffect(() => onAccountChange(() => setChanged((n) => n + 1)), []);
 
   useEffect(() => {
     // Read the return from Google before the client takes its code out of the address.
@@ -26,6 +29,8 @@ export default function SignIn(_props: PageProps) {
         await supabase();
         const token = await accessToken();
         if (!live) return;
+        const left = takeNotice();
+        if (left) setNotice(left);
         if (token) return setPhase("in");
         setPhase("out");
         if (returning) setNotice({ tone: "alert", text: FAILED });
@@ -36,7 +41,7 @@ export default function SignIn(_props: PageProps) {
       }
     })();
     return () => { live = false; };
-  }, []);
+  }, [changed]);
 
   // An error takes keyboard focus, so it is heard at once.
   useEffect(() => {
@@ -45,15 +50,9 @@ export default function SignIn(_props: PageProps) {
 
   async function leave() {
     setLeaving(true);
-    try {
-      await signOut();
-      setPhase("out");
-      setNotice({ tone: "status", text: "You are signed out." });
-    } catch {
-      setNotice({ tone: "alert", text: "Could not sign out. Try again." });
-    } finally {
-      setLeaving(false);
-    }
+    // The sign-in state changes, so this page checks again and shows the message the sign-out left.
+    await logOutHere();
+    setLeaving(false);
   }
 
   async function signIn() {
@@ -70,8 +69,10 @@ export default function SignIn(_props: PageProps) {
   if (phase === "checking") return <main className="defend"><p role="status">Loading...</p></main>;
   if (phase === "in") return (
     <Classes
-      account={<button type="button" className="quiet" disabled={leaving} onClick={leave}>Sign out</button>}
-      under={notice?.tone === "alert" && <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>}
+      account={<button type="button" className="quiet" disabled={leaving} onClick={leave}>Log out</button>}
+      under={notice && (notice.tone === "alert"
+        ? <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>
+        : <p role="status">{notice.text}</p>)}
     />
   );
   return (
