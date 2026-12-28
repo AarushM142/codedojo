@@ -1,4 +1,5 @@
-// Every class and library route opens its stub with no console error, and the class pages load only when opened.
+// Every class and library route opens with no console error, and the class pages load only when opened.
+// The join and student class routes are real pages now, so they are checked for what they show.
 import { ok, start } from "../lib.mjs";
 
 const { url, visitor, watch, end } = await start(4200);
@@ -14,9 +15,9 @@ const routes = [
   ["#/teach/assignment/a1/edit", "This page is not ready yet."],
   ["#/teach/assignment/a1/sheets", "This page is not ready yet."],
   ["#/teach/assignment/a1/student/s1", "This page is not ready yet."],
-  ["#/join", "This page is not ready yet."],
-  ["#/join/ABCD2345", "This page is not ready yet."],
-  ["#/class", "This page is not ready yet."],
+  ["#/join", "Join your class"],
+  ["#/join/ABCD2345", "Join your class"],
+  ["#/class", "No class yet"],
   ["#/class/a1", "This page is not ready yet."],
   ["#/library", "The library is not ready yet"],
   ["#/library/loops-sum?topic=loops&level=1", "The library is not ready yet"],
@@ -31,6 +32,10 @@ for (const [route, words] of routes) {
   await page.getByText(words, { exact: false }).waitFor({ timeout: 10000 });
   ok((await page.locator("main").count()) === 1 && (await page.locator("header.top").count()) === 1, `${route} shows its stub inside the page header`);
 }
+// The code in the address fills the class code field, which holds 6 characters.
+await page.goto(`${url}#/join/ABCD2345`);
+await page.getByRole("heading", { name: "Join your class" }).waitFor();
+ok((await page.getByLabel("Class code", { exact: true }).inputValue()) === "ABCD23", "#/join/CODE fills the class code field with its first 6 characters");
 // Vite names the chunk after its first file, so the class area is "class-<hash>.js" and the library "library-<hash>.js".
 const loaded = (await scripts()).filter((s) => !before.has(s));
 ok(![...before].some((s) => /\/class-/.test(s)), "the home page does not load the class area");
