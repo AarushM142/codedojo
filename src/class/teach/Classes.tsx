@@ -9,8 +9,7 @@ const NO_NAME = "Type a class name first.";
 
 interface Notice { tone: "alert" | "status"; text: string }
 
-/** `#/teach` when signed in: the instructor's classes, newest first. */
-/** The teacher's classes. `account` (Sign out) sits at the end of the toolbar; `under` shows under it. */
+/** `#/teach` when signed in: the instructor's classes, newest first. `account` ends the toolbar, `under` shows below it. */
 export default function Classes({ account, under }: { account?: ReactNode; under?: ReactNode }) {
   const [classes, setClasses] = useState<ClassInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
