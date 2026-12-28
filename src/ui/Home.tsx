@@ -16,6 +16,7 @@ export function Home() {
           <div className="buttons">
             <a className="button primary" href="#/any">Defend any function</a>
             <a className="button" href="#/fix/saved">Start with a broken app</a>
+            <a className="button" href="#/library">Practice library</a>
           </div>
         </div>
         <div className="patch hero-patch" aria-label="An example prediction question">
