@@ -2,6 +2,7 @@
 // JavaScript pack, and writes one reply line: the key, a space, and the reply as JSON. Anything else it prints is ignored.
 import { Refusal, type ExecRequest } from "../../src/engine/contract";
 import { jsPack } from "../../src/engine/js/pack";
+import { guardedFunction, IMPORTS_TEXT, programImports } from "./guard";
 
 interface DenoHost {
   stdin: { readable: ReadableStream<Uint8Array> };
@@ -15,12 +16,29 @@ const parse = JSON.parse;
 const encode = new TextEncoder();
 const writeStdout = host.stdout.write.bind(host.stdout);
 
+// Code made at run time goes through guardedFunction. The V8 flag makes every other way of making code from text throw.
+Object.defineProperty(globalThis, "Function", { value: guardedFunction, writable: false, configurable: false });
+
 // Student code runs in this same process, so the things it could use to reach the outside are removed first.
 for (const name of ["Deno", "process", "Worker", "prompt", "alert", "confirm"]) Reflect.deleteProperty(globalThis, name);
 for (const name of Object.keys(console)) (console as unknown as Record<string, unknown>)[name] = () => {};
 
+/** Every program and every call of the request, as the student wrote them. */
+function sourcesOf(request: ExecRequest): string[] {
+  return request.op === "prepare" ? [request.code, ...request.calls] : [...request.programs, ...request.calls];
+}
+
 async function does(request: ExecRequest): Promise<unknown> {
   if (request.lang !== "js") throw new Refusal("language_off", "Python is not ready yet.");
+  for (const text of sourcesOf(request)) {
+    let imports: boolean;
+    try {
+      imports = programImports(text);
+    } catch (error) {
+      throw new Refusal("syntax", error instanceof Error ? error.message : "This code has a syntax error.");
+    }
+    if (imports) throw new Refusal("imports", IMPORTS_TEXT);
+  }
   if (request.op === "prepare") return jsPack.prepare(request.code, request.calls);
   if (request.op === "run") return jsPack.run(request.programs, request.calls);
   return jsPack.trace(request.programs, request.calls, request.spots);

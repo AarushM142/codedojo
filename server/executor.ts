@@ -9,10 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { LIMITS, Refusal, type Executor, type ExecRequest, type RefusalCode } from "../src/engine/contract";
+import { hasImportSyntax, IMPORTS_TEXT } from "./runner/guard";
 
 export type Stop = "memory" | "output" | "time";
-export interface Finished { stop?: Stop; code: number | null; stdout: string; elapsedMs: number }
-export interface SpawnLimits { timeMs: number; memoryMb: number; denoPath?: string }
+/** `refused` means the script was never started: it has import syntax. */
+export interface Finished { stop?: Stop; refused?: "imports"; code: number | null; stdout: string; elapsedMs: number }
+/** `trusted` is only for the runner, which is our own bundle. Every other script is checked for import syntax first. */
+export interface SpawnLimits { timeMs: number; memoryMb: number; denoPath?: string; trusted?: boolean }
 
 /** Output over this is a stop. Standard error is kept only as far as the memory check needs it. */
 const OUTPUT_CAP = 1024 * 1024;
@@ -49,6 +52,15 @@ export function denoBinary(): string {
   return require.resolve(`@deno/${platform}/${process.platform === "win32" ? "deno.exe" : "deno"}`);
 }
 
+/** A script file with import syntax in it. An unreadable or invalid file is left to Deno to report. */
+function importsInFile(script: string): boolean {
+  try {
+    return hasImportSyntax(readFileSync(script, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Runs one script with Deno and no permissions. `input` is written to its standard input, which is then closed.
  * Stops it when it runs past `timeMs`, passes `memoryMb` of resident memory, or prints more than 1 MB.
@@ -60,11 +72,14 @@ export function spawnLimited(script: string, input: string, limits: SpawnLimits)
     warned = true;
     console.warn("The memory and output limits need Linux. This run has only the time limit.");
   }
+  if (!limits.trusted && importsInFile(script)) {
+    return Promise.resolve({ refused: "imports", code: null, stdout: "", elapsedMs: 0 });
+  }
   const deno = limits.denoPath ?? denoBinary();
   const home = mkdtempSync(join(tmpdir(), "run-"));
   const args = [
     "run", "--no-prompt", "--no-config", "--no-remote", "--no-npm", "--cached-only",
-    "--v8-flags=--max-old-space-size=256,--max-semi-space-size=8", script,
+    "--v8-flags=--max-old-space-size=256,--max-semi-space-size=8,--disallow-code-generation-from-strings", script,
   ];
   const command = linux ? "/usr/bin/prlimit" : deno;
   const argv = linux ? [`--data=${KERNEL_DATA_LIMIT}`, deno, ...args] : args;
@@ -179,7 +194,9 @@ export function createExecutor(options: { runner: string; deno?: string; memoryM
       timeMs: TIME_MS[request.op],
       memoryMb: options.memoryMb,
       denoPath: options.deno,
+      trusted: true,
     });
+    if (done.refused) throw new Refusal("imports", IMPORTS_TEXT);
     if (done.stop) throw new Refusal("stopped", STOP_TEXT[done.stop]);
     const reply = replyFor(done.stdout, key);
     if (!reply) throw new Refusal("stopped", STOPPED_TEXT);
