@@ -21,11 +21,15 @@ export function whyChange(edit: Edit, call: string, own: Step[], changed: Step[]
   return [edit.why, ...parted];
 }
 
-/** Nothing changed, so the reason is the run itself: how far the call got. `own` is the trace of that call. */
+/** A trace keeps only the first line of a statement. This marks one that goes on to the next line. */
+const open = (text: string) => /([{([,=*/&|?:.]|(?<!\+)\+|(?<!-)-)\s*$/.test(text);
+
+/** Nothing changed, so the reason is the run itself: where the call got to. `own` is the trace of that call.
+ * The trace also holds the statements that set the code up, so they are not counted here. */
 export function whyPlain(call: string, own: Step[]): string[] {
   if (!own.length) return [];
-  const ran = own.length >= LIMITS.path ? `more than ${LIMITS.path - 1} statements, too many to follow to the end.`
-    : own.length === 1 ? `one statement: ${quote(own[0].text)}.`
-    : `${own.length} statements. The last one was ${quote(own[own.length - 1].text)}.`;
-  return ["Nothing was changed for this question. The answer is what your own code did when it was run.", `For ${call}, it started ${ran}`];
+  const last = own[own.length - 1].text.trimEnd();
+  const ran = own.length >= LIMITS.path ? "it started too many statements to follow to the end."
+    : `the last statement it started was ${open(last) ? `“${last.slice(0, 79)}…”` : quote(last)}.`;
+  return ["Nothing was changed for this question. The answer is what your own code did when it was run.", `For ${call}, ${ran}`];
 }

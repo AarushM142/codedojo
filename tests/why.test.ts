@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeRound } from "../src/engine/core";
 import { guard } from "../src/runner/compile";
 import { whyPlain } from "../src/engine/why";
+import { jsPack } from "../src/engine/js/pack";
 import { samples } from "../src/samples";
 import type { Question } from "../src/types";
 import { direct } from "./engine/direct";
@@ -36,21 +37,30 @@ describe("the reason after an answer", () => {
       expect(q.why!.join(" ")).not.toMatch(/undefined|__/);
     }
   });
-  it("unchanged code: says how far the call ran and where it ended", () => {
-    const step = (text: string, name = "1.1") => ({ name, text });
-    expect(whyPlain("f(1)", [step("const a = n;"), step("return a;", "2.1")])).toEqual([
+  it("unchanged code: says where the call ended, with no statement count", () => {
+    const step = (text: string) => ({ name: "1.1", text });
+    expect(whyPlain("f(1)", [step("const a = n;"), step("return a;")])).toEqual([
       "Nothing was changed for this question. The answer is what your own code did when it was run.",
-      "For f(1), it started 2 statements. The last one was “return a”.",
+      "For f(1), the last statement it started was “return a”.",
     ]);
-    expect(whyPlain("f(1)", [step("return 1;")])[1]).toBe("For f(1), it started one statement: “return 1”.");
-    expect(whyPlain("f(1)", Array.from({ length: 5000 }, () => step("n++;")))[1]).toBe("For f(1), it started more than 4999 statements, too many to follow to the end.");
+    expect(whyPlain("f(1)", Array.from({ length: 5000 }, () => step("n++;")))[1]).toBe("For f(1), it started too many statements to follow to the end.");
+    expect(whyPlain("f(1)", [step("n++")])[1]).toBe("For f(1), the last statement it started was “n++”.");
     expect(whyPlain("f(1)", [])).toEqual([]);
+  });
+  it.each([
+    ["an exported function", "export function double(n) {\n  return n * 2;\n}", "double(3)", "return n * 2"],
+    ["an arrow function", "const double = (n) => n * 2;", "double(3)", "n * 2"],
+    ["a returned object", "function box(n) {\n  return {\n    n,\n  };\n}", "box(1)", "return {…"],
+    ["a returned list", "function box(n) {\n  return [\n    n,\n  ];\n}", "box(1)", "return […"],
+    ["an object built over lines", "function box(n) {\n  const x = {\n    n,\n  };\n}", "box(1)", "const x = {…"],
+  ])("unchanged code, %s: quotes the last statement of the run", async (_, code, call, last) => {
+    const [own] = await jsPack.trace([code], [call], [{ program: 0, call: 0 }]);
+    expect(whyPlain(call, own)[1]).toBe(`For ${call}, the last statement it started was “${last}”.`);
   });
   it("binary search: the unchanged-code question is explained from its own run", async () => {
     const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "plain")!;
     const call = q.id.slice("plain:".length);
-    const { out } = lines(samples[0].code, call);
-    expect(q.why![1].startsWith(`For ${call}, it started ${out.length} statements. The last one was “return `)).toBe(true);
+    expect(q.why![1].startsWith(`For ${call}, the last statement it started was “return `)).toBe(true);
   });
   it("sees two runs part inside one line", () => {
     const code = "function f(a, b) {\n  const n = a * 2;\n  if (n < b) return n; else return b;\n}";
