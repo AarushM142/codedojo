@@ -99,7 +99,8 @@ Nothing in this list works yet. Everything above describes the browser app.
 - Classes: instructor sign-in, join codes, questions and marking on a server, and a live class board. This is being built.
 - A practice library and Python.
 - Links to learning platforms.
-- A paid department plan at $3 per student per course, in US dollars. What it adds is not yet decided, and the app takes no payments.
+- A free plan: one instructor, classes of up to 50 students.
+- A paid plan at $3 per student per course, in US dollars, paid by the school or department: larger classes, several instructors per class, results sent to the school's learning platform, and results kept for the whole course. The app takes no payments today.
 
 ## Third-party software
 
