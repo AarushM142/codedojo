@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import type { Board, BoardRow, LockedAnswer, StudentWork } from "../../src/class/api";
+import type { Board, LockedAnswer, StudentWork } from "../../src/class/api";
 import type { Question } from "../../src/types";
 import { toPublic } from "../../src/engine/public";
 import type { Deps, Vars } from "../deps";
 import { fail, requireInstructor } from "../http";
-import { rowOf } from "../rounds";
+import { boardRows, rowOf } from "../rounds";
 import { ASSIGNMENT_INFO, idOf, instructorOf, iso, toAssignmentInfo, type AssignmentRow } from "./classes";
 
 interface RoundDetail {
@@ -37,9 +37,7 @@ export function boardRoutes(deps: Deps) {
     const owner = instructorOf(c);
     const { assignment, className } = await ownedAssignment(deps, owner, idOf(c.req.param("id")));
     const now = deps.now();
-    const students = await deps.db.query<{ id: string }>("select id from app.students where class_id = $1", [assignment.class_id]);
-    const rows: BoardRow[] = [];
-    for (const student of students) rows.push(await rowOf(deps.db, now, assignment.id, student.id));
+    const rows = await boardRows(deps.db, now, assignment.id, assignment.class_id);
     rows.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
     const board: Board = { assignment: toAssignmentInfo(assignment, now), className, rows, at: iso(now) };
     return c.json(board, 200);
