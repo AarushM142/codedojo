@@ -5,7 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app";
 import { createDb } from "../../server/db";
-import type { Auth, Deps, Engine } from "../../server/deps";
+import type { Auth, Db, Deps, Engine } from "../../server/deps";
+import { rowOf } from "../../server/rounds";
 import { randomCode } from "../../server/routes/classes";
 import { createBrowserRoles, migrate, newTestDb, type TestDb } from "./harness";
 import { explore, makeRound as realRound } from "../../src/engine/core";
@@ -336,5 +337,92 @@ describe("one student's work, AC-4.3", () => {
     expect(dee.rounds[0]).toMatchObject({ status: "too_simple", size: 0, answers: [] });
     const jon = (await (await get(`/api/assignments/${assignmentId}/students/${ids.Jon}`, "token-a")).json()) as StudentWork;
     expect(jon.rounds[0].status).toBe("used_up");
+  });
+});
+
+/** The app over a database that counts each query and each transaction the route makes. */
+function countingApp() {
+  const count = { queries: 0, transactions: 0 };
+  const wrap = (d: Db): Db => ({
+    query: (sql, values) => { count.queries++; return d.query(sql, values); },
+    tx: (work) => { count.transactions++; return d.tx((inner) => work(wrap(inner))); },
+  });
+  const deps: Deps = {
+    db: wrap(createDb(db.pool)),
+    auth,
+    engine,
+    now: () => clock,
+    config: { supabaseUrl: "https://project.example.test", supabasePublishableKey: "sb_publishable_test", languages: ["js"], trustProxy: false, version: "test" },
+  };
+  return { app: createApp(deps, { log: () => {} }), count };
+}
+
+describe("the board's cost, AC-4.5", () => {
+  it("makes the same number of queries and transactions for 5 students and for 200, when no question has run out", async () => {
+    const countFor = async (n: number, className: string) => {
+      const { classId, assignmentId } = await assignmentFor(A, className);
+      for (let i = 0; i < n; i++) {
+        const s = await student(classId, `Student ${i}`);
+        await seedRound(assignmentId, s.id, { n: 1, status: "finished", size: 3, right: i % 4 });
+      }
+      const counted = countingApp();
+      const res = await counted.app.request(`/api/assignments/${assignmentId}/board`, { headers: { authorization: "Bearer token-a" } });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Board).rows).toHaveLength(n);
+      return { ...counted.count };
+    };
+    const five = await countFor(5, "Five");
+    const many = await countFor(200, "Many");
+    expect(many).toEqual(five);
+    expect(many.transactions).toBe(0);
+  }, 120000);
+});
+
+describe("the board matches one student's row, AC-4.1", () => {
+  it("gives every kind of student the same row as rowOf", async () => {
+    const { classId, assignmentId } = await assignmentFor(A, "Mixed");
+    const seeds: [string, Seed[]][] = [
+      ["No Round", []],
+      ["Ready", [{ n: 1, status: "ready", size: 3 }]],
+      ["Asking In Time", [{ n: 1, status: "asking", size: 3, openedAt: seconds(-10) }]],
+      ["Asking Late", [{ n: 1, status: "asking", size: 3, openedAt: seconds(-200) }]],
+      ["Revealed", [{ n: 1, status: "revealed", size: 3, right: 2 }]],
+      ["Full", [{ n: 1, status: "finished", size: 3, right: 3 }]],
+      ["Short", [{ n: 1, status: "finished", size: 2, right: 1 }]],
+      ["Left", [{ n: 1, status: "left", size: 3 }, { n: 2, status: "finished", size: 3, right: 2 }]],
+      ["Too Simple", [{ n: 1, status: "too_simple", size: 0 }]],
+      ["Used Up", [{ n: 1, status: "used_up", size: 0 }]],
+      ["Several", [{ n: 1, status: "finished", size: 3, right: 1 }, { n: 2, status: "finished", size: 2, right: 2 }, { n: 3, status: "ready", size: 3 }]],
+    ];
+    const ids: Record<string, string> = {};
+    for (const [name, rounds] of seeds) {
+      const s = await student(classId, name);
+      ids[name] = s.id;
+      for (const r of rounds) await seedRound(assignmentId, s.id, r);
+    }
+    // rowOf is the reference. It runs first, so a question that ran out is closed the same way the board closes it.
+    const expected: Record<string, unknown> = {};
+    for (const id of Object.values(ids)) expected[id] = await rowOf(createDb(db.pool), clock, assignmentId, id);
+    const board = (await (await get(`/api/assignments/${assignmentId}/board`, "token-a")).json()) as Board;
+    expect(board.rows).toHaveLength(seeds.length);
+    for (const row of board.rows) expect(row, row.name).toEqual(expected[row.studentId]);
+  });
+});
+
+describe("a question that ran out, AC-4.5", () => {
+  it("is closed and stored once, also when two board requests arrive together", async () => {
+    const { classId, assignmentId } = await assignmentFor(A, "Late");
+    const s = await student(classId, "Late Lee");
+    const roundId = await seedRound(assignmentId, s.id, { n: 1, status: "asking", size: 3, openedAt: seconds(-200) });
+    const responses = await Promise.all([1, 2, 3].map(() => get(`/api/assignments/${assignmentId}/board`, "token-a")));
+    for (const res of responses) expect(res.status).toBe(200);
+    const answers = await db.pool.query<{ idx: number; timed_out: boolean; is_right: boolean }>(
+      "select idx, timed_out, is_right from app.answers where round_id = $1 order by idx", [roundId],
+    );
+    expect(answers.rows).toEqual([{ idx: 0, timed_out: true, is_right: false }]);
+    const round = await db.pool.query<{ status: string; right_count: number }>("select status, right_count from app.rounds where id = $1", [roundId]);
+    expect(round.rows).toEqual([{ status: "revealed", right_count: 0 }]);
+    const boards = await Promise.all(responses.map((res) => res.clone().json() as Promise<Board>));
+    for (const board of boards) expect(board.rows.find((r) => r.studentId === s.id)?.verdict).toBe("not_finished");
   });
 });

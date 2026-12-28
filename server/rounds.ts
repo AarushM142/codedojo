@@ -154,11 +154,15 @@ async function lockRound(tx: Db, roundId: string, studentId: string): Promise<Ro
   return row;
 }
 
+/** Whether a question has run out of time at `now`. The one time rule: settle() and boardRows() both use it. */
+export function ranOut(row: Pick<RoundRow, "status" | "opened_at">, now: Date): boolean {
+  if (row.status !== "asking" || !row.opened_at) return false;
+  return (now.getTime() - row.opened_at.getTime()) / 1000 > LATE_AFTER_SECONDS;
+}
+
 /** Locks in a question that ran out of time. Read and write happen under the caller's row lock. */
 export async function settle(tx: Db, now: Date, row: RoundRow): Promise<RoundRow> {
-  if (row.status !== "asking" || !row.opened_at) return row;
-  const elapsed = (now.getTime() - row.opened_at.getTime()) / 1000;
-  if (elapsed <= LATE_AFTER_SECONDS) return row;
+  if (!ranOut(row, now)) return row;
   return lockIn(tx, now, row, { chosen: [], right: false, seconds: ANSWER_SECONDS, timedOut: true });
 }
 
@@ -266,4 +270,53 @@ export async function rowOf(db: Db, now: Date, assignmentId: string, studentId: 
     const [student] = await tx.query<{ name: string }>("select name from app.students where id = $1", [studentId]);
     return { studentId, name: student?.name ?? "", ...verdictOf(facts) };
   });
+}
+
+/** The pool in server/main.ts holds 5 connections. A board never asks for more than that at once. */
+const BOARD_AT_ONCE = 5;
+
+interface BoardLine {
+  id: string; name: string; n: number | null; status: RoundStatus | null; size: number | null; right_count: number | null; opened_at: Date | null;
+}
+
+/** Runs `work` on each item, at most `limit` at a time. The results keep the order of `items`. */
+async function mapLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const lanes = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await work(items[i]);
+    }
+  });
+  await Promise.all(lanes);
+  return out;
+}
+
+/**
+ * Every student's row on the board, read in one query. A student with a question that ran out goes through rowOf, which closes it.
+ * The rows are the ones rowOf gives one at a time. The caller sorts them.
+ */
+export async function boardRows(db: Db, now: Date, assignmentId: string, classId: string): Promise<BoardRow[]> {
+  const lines = await db.query<BoardLine>(
+    `select s.id, s.name, r.n, r.status, r.size, r.right_count, r.opened_at
+       from app.students s left join app.rounds r on r.student_id = s.id and r.assignment_id = $1
+      where s.class_id = $2`,
+    [assignmentId, classId],
+  );
+  const students = new Map<string, { name: string; facts: RoundFact[]; late: boolean }>();
+  for (const line of lines) {
+    let student = students.get(line.id);
+    if (!student) {
+      student = { name: line.name, facts: [], late: false };
+      students.set(line.id, student);
+    }
+    if (line.n === null || line.status === null || line.size === null || line.right_count === null) continue;
+    student.facts.push({ n: line.n, status: line.status, size: line.size as 0 | 2 | 3, right: line.right_count });
+    if (ranOut({ status: line.status, opened_at: line.opened_at }, now)) student.late = true;
+  }
+  const late = [...students].filter(([, s]) => s.late).map(([id]) => id);
+  const closed = await mapLimited(late, BOARD_AT_ONCE, (id) => rowOf(db, now, assignmentId, id));
+  const settled = [...students].filter(([, s]) => !s.late).map(([id, s]) => ({ studentId: id, name: s.name, ...verdictOf(s.facts) }));
+  return [...settled, ...closed];
 }
