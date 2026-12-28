@@ -3,6 +3,8 @@ import { ApiFailure, call } from "../client";
 import type { AssignmentInfo, ClassDetail, ClassInfo, Config, TryResult } from "../api";
 import type { PageProps } from "../index";
 import { teacherCall } from "../session";
+import { library } from "../../library/items";
+import { TOPICS, type LibraryItem } from "../../library/types";
 import "./teach.css";
 
 const MIN_CALLS = 2;
@@ -26,6 +28,17 @@ const fieldsOf = (a: AssignmentInfo): Fields => ({
 });
 const EMPTY: Fields = { title: "", instructions: "", lang: "js", calls: ["", ""], model: "", closesAt: "" };
 
+/** What the library picker writes into the form. Closing time is never part of it. */
+type Filled = Pick<Fields, "title" | "instructions" | "lang" | "calls" | "model">;
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const instructionsOf = (item: LibraryItem) => `Write a function called ${item.calls[0].split("(")[0].trim()}. What it does: ${item.about}`;
+const filledBy = (item: LibraryItem): Filled => ({ title: item.title, instructions: instructionsOf(item), lang: item.lang, calls: [...item.calls], model: item.code });
+const sameCalls = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+const nonBlank = (calls: string[]) => calls.map((c) => c.trim()).filter((c) => c !== "");
+/** True when the teacher has typed something the picker did not put there. `base` is what the picker last filled, or the empty form. */
+const typedOver = (f: Filled, base: Filled) =>
+  f.title !== base.title || f.instructions !== base.instructions || f.lang !== base.lang || f.model !== base.model || !sameCalls(nonBlank(f.calls), nonBlank(base.calls));
+
 /** `#/teach/class/:id/new` creates, `#/teach/assignment/:id/edit` changes. The model function is never stored. */
 export default function AssignmentForm({ segments }: PageProps) {
   // A new address is a new form: the key throws away what the last assignment left in the fields.
@@ -43,6 +56,7 @@ function Form({ segments }: PageProps) {
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<LibraryItem | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const locked = loaded?.locked ?? false;
   // Calls cannot grow past 5 and a locked assignment cannot change them, so the page never says "add a call" then.
@@ -82,6 +96,30 @@ function Form({ segments }: PageProps) {
 
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields((f) => ({ ...f, [key]: value }));
   const setCall = (i: number, value: string) => set("calls", fields.calls.map((c, j) => (j === i ? value : c)));
+
+  /** The library picker. A function fills the form, asking first when the teacher has typed. "Write my own" empties only what a function filled in. */
+  function choose(value: string) {
+    const item = value === "" ? null : (library.find((x) => x.id === value) ?? null);
+    if (value !== "" && item === null) return;
+    if (item) {
+      if (typedOver(fields, picked ? filledBy(picked) : EMPTY) && !window.confirm("Replace what you typed with this function?")) return;
+      setFields((f) => ({ ...f, ...filledBy(item) }));
+    } else if (picked) {
+      setFields((f) => ({
+        ...f,
+        title: f.title === picked.title ? "" : f.title,
+        instructions: f.instructions === instructionsOf(picked) ? "" : f.instructions,
+        lang: f.lang === picked.lang ? EMPTY.lang : f.lang,
+        calls: sameCalls(f.calls, picked.calls) ? ["", ""] : f.calls,
+        model: f.model === picked.code ? "" : f.model,
+      }));
+    }
+    setPicked(item);
+    setErrors([]);
+    setNotice(null);
+  }
+
+  const offered = library.filter((item) => languages.includes(item.lang));
 
   /** The calls the server should see: trimmed, none empty. */
   const cleanCalls = () => fields.calls.map((c) => c.trim()).filter((c) => c !== "");
@@ -175,6 +213,25 @@ function Form({ segments }: PageProps) {
         </div>
       )}
       <form className="teach-form" onSubmit={save} noValidate>
+        {!id && (
+          <>
+            <label htmlFor="a-library">Start from the library (optional)</label>
+            <select id="a-library" value={picked?.id ?? ""} onChange={(e) => choose(e.target.value)}>
+              <option value="">Write my own</option>
+              {TOPICS.map((topic) => {
+                const items = offered.filter((item) => item.topic === topic);
+                if (items.length === 0) return null;
+                return (
+                  <optgroup key={topic} label={capital(topic)}>
+                    {items.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </optgroup>
+                );
+              })}
+            </select>
+            <p className="fine">Fills in the form with a ready-made function. You can change anything.</p>
+          </>
+        )}
+
         <label htmlFor="a-title">Title</label>
         <input id="a-title" value={fields.title} maxLength={100} onChange={(e) => set("title", e.target.value)} />
 

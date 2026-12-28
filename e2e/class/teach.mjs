@@ -18,6 +18,7 @@ const { createDb } = await import("../../server/db.ts");
 const { explore, makeRound } = await import("../../src/engine/core.ts");
 const { direct } = await import("../../tests/engine/direct.ts");
 const { samples } = await import("../../src/samples.ts");
+const { library } = await import("../../src/library/items/index.ts");
 const SAMPLE = samples[0];
 const { createBrowserRoles, migrate, newTestDb } = await import("../../tests/server/harness.ts");
 
@@ -308,6 +309,118 @@ for (const width of [375, 768, 1440]) {
   ok(!sideways, `the classes page does not scroll sideways at ${width} pixels`);
   await page.unroute("**/api/classes");
   await context.close();
+}
+
+// --- Start from the library: the picker is on a new form only, fills the fields, and asks before it replaces typed text
+const LOOKS = "C:/Users/Asus/Desktop/codedojo-looks/picker";
+mkdirSync(LOOKS, { recursive: true });
+const bubble = library.find((item) => item.id === "bubble-sort-swaps");
+const offered = library.filter((item) => item.lang === "js");
+const TOPIC_LABELS = ["Loops", "Conditions", "Arrays", "Strings", "Objects", "Recursion", "Searching", "Sorting", "Numbers"];
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  await page.getByRole("button", { name: "New class" }).click();
+  await page.getByLabel("Class name", { exact: true }).fill("Sorting class");
+  await page.getByRole("button", { name: "Create class" }).click();
+  await page.locator("tr", { hasText: "Sorting class" }).getByRole("button", { name: "Open" }).click();
+  await page.getByRole("heading", { name: "Sorting class" }).waitFor();
+  const sortingId = (await pool.query("select id from app.classes where name = 'Sorting class'")).rows[0].id;
+  await page.getByRole("button", { name: "New assignment" }).click();
+  await page.getByRole("heading", { name: "New assignment" }).waitFor();
+
+  // 1. The picker: a labelled select, Write my own first, one group per topic, the offered functions only.
+  const picker = page.getByLabel("Start from the library (optional)", { exact: true });
+  ok((await picker.evaluate((el) => el.tagName)) === "SELECT" && (await picker.inputValue()) === "", "the library picker is a labelled select and starts on Write my own");
+  ok((await picker.locator("option").first().textContent()) === "Write my own", "the first choice in the library picker is Write my own");
+  ok(JSON.stringify(await picker.locator("optgroup").evaluateAll((els) => els.map((e) => e.label))) === JSON.stringify(TOPIC_LABELS), "the library picker has one group per topic, in topic order");
+  ok((await picker.locator("option[value]:not([value=''])").count()) === offered.length, "the library picker lists every function in an offered language");
+  ok((await page.getByText("Fills in the form with a ready-made function. You can change anything.").count()) === 1, "a short line under the picker says what it does");
+
+  // 3. Wrong input: a title is typed, so choosing a function asks first. "No" leaves everything, the select included.
+  await page.getByLabel("Title", { exact: true }).fill("My own");
+  let answer = "dismiss";
+  const asked = [];
+  page.on("dialog", async (dialog) => {
+    asked.push(dialog.message());
+    if (answer === "accept") await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await picker.selectOption(bubble.id);
+  ok(asked.length === 1 && asked[0] === "Replace what you typed with this function?", "choosing a function asks before it replaces what was typed");
+  ok((await picker.inputValue()) === "", "No keeps the picker on Write my own");
+  ok((await page.getByLabel("Title", { exact: true }).inputValue()) === "My own", "No keeps the typed title");
+  ok((await page.getByLabel("Model function (not saved)", { exact: true }).inputValue()) === "", "No leaves the model function as it was");
+  ok((await page.getByLabel("Example call 1", { exact: true }).inputValue()) === "", "No leaves the example calls as they were");
+
+  // 2. Nothing typed now: a function fills every field without a question. Language, calls, code and instructions are set.
+  await page.getByLabel("Title", { exact: true }).fill("");
+  asked.length = 0;
+  await picker.selectOption(bubble.id);
+  ok(asked.length === 0, "with nothing typed, a function is filled in without a question");
+  ok((await page.getByLabel("Title", { exact: true }).inputValue()) === bubble.title, "choosing a function fills Title with its title");
+  ok((await page.getByLabel("Language", { exact: true }).inputValue()) === bubble.lang, "choosing a function fills Language with its language");
+  ok((await page.getByLabel("Instructions", { exact: true }).inputValue()) === `Write a function called bubbleSort. What it does: ${bubble.about}`, "choosing a function writes the instructions from its name and purpose");
+  const filledCalls = await page.locator('input[id^="call-"]').evaluateAll((els) => els.map((e) => e.value));
+  ok(JSON.stringify(filledCalls) === JSON.stringify(bubble.calls), "choosing a function fills the example calls with a copy of its calls");
+  ok((await page.getByLabel("Model function (not saved)", { exact: true }).inputValue()) === bubble.code, "choosing a function fills the model function with its code");
+  await page.screenshot({ path: join(LOOKS, "picker-1440-filled.png"), fullPage: true });
+
+  // 3. Write my own: fields the function filled are emptied, a title the teacher edited is kept.
+  await page.getByLabel("Title", { exact: true }).fill("My bubble sort");
+  asked.length = 0;
+  await picker.selectOption("");
+  ok(asked.length === 0, "choosing Write my own asks nothing");
+  ok((await page.getByLabel("Title", { exact: true }).inputValue()) === "My bubble sort", "Write my own keeps a title the teacher edited");
+  ok((await page.getByLabel("Instructions", { exact: true }).inputValue()) === "", "Write my own empties the instructions the function filled in");
+  ok(JSON.stringify(await page.locator('input[id^="call-"]').evaluateAll((els) => els.map((e) => e.value))) === JSON.stringify(["", ""]), "Write my own empties the example calls the function filled in");
+  ok((await page.getByLabel("Model function (not saved)", { exact: true }).inputValue()) === "", "Write my own empties the model function the function filled in");
+  ok((await picker.inputValue()) === "", "the picker is back on Write my own");
+
+  // Errors clear when a function is chosen. The teacher accepts the replacement this time.
+  await page.getByRole("button", { name: "Save assignment" }).click();
+  ok((await page.getByRole("alert").count()) > 0, "saving the half-written form shows what to fix");
+  answer = "accept";
+  asked.length = 0;
+  await picker.selectOption(bubble.id);
+  ok(asked.length === 1, "a typed title asks again before a function replaces it");
+  ok((await page.getByRole("alert").count()) === 0, "choosing a function clears the errors");
+  ok((await page.getByLabel("Title", { exact: true }).inputValue()) === bubble.title, "Yes replaces the typed title with the function's title");
+  answer = "dismiss";
+
+  // 6. Saving sends the function's title, five calls and code as the model, in the same request as before.
+  const posted = page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/assignments"));
+  await page.getByRole("button", { name: "Save assignment" }).click();
+  const body = (await posted).postDataJSON();
+  ok(body.title === bubble.title && JSON.stringify(body.calls) === JSON.stringify(bubble.calls) && body.model === bubble.code, "saving a function sends its title, its calls and its code as the model");
+  await page.getByText("Saved. Students see it on their join page.").waitFor({ timeout: 60000 });
+  const stored = (await pool.query("select * from app.assignments where title = $1", [bubble.title])).rows[0];
+  ok(stored && !JSON.stringify(stored).includes(bubble.code), "the model function is not stored");
+
+  // 4. The picker is for creating only: not after saving, and not on an edit page.
+  ok((await picker.count()) === 0, "the picker is gone once the assignment is saved");
+  const editTab = watch(await context.newPage());
+  await editTab.goto(`${url}#/teach/assignment/${stored.id}/edit`);
+  await editTab.getByRole("heading", { name: "Edit assignment" }).waitFor({ timeout: 15000 });
+  ok((await editTab.getByLabel("Start from the library (optional)", { exact: true }).count()) === 0, "the picker is not shown on an edit page");
+  const newTab = watch(await context.newPage());
+  await newTab.goto(`${url}#/teach/class/${sortingId}/new`);
+  await newTab.getByRole("heading", { name: "New assignment" }).waitFor({ timeout: 15000 });
+  ok((await newTab.getByLabel("Start from the library (optional)", { exact: true }).count()) === 1, "a new assignment shows the picker");
+  await context.close();
+
+  // 7. At 375 pixels: no sideways scroll, and the picker works from the keyboard.
+  const narrow = await newPage(375);
+  await signIn(narrow.page);
+  await narrow.page.goto(`${url}#/teach/class/${sortingId}/new`);
+  await narrow.page.getByRole("heading", { name: "New assignment" }).waitFor();
+  await narrow.page.getByLabel("Start from the library (optional)", { exact: true }).focus();
+  await narrow.page.keyboard.press("ArrowDown");
+  ok((await narrow.page.getByLabel("Title", { exact: true }).inputValue()) === offered[0].title, "the picker can be used from the keyboard");
+  const sidewaysForm = await narrow.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  ok(!sidewaysForm, "the new assignment form does not scroll sideways at 375 pixels");
+  await narrow.page.screenshot({ path: join(LOOKS, "picker-375-filled.png"), fullPage: true });
+  await narrow.context.close();
 }
 
 // --- Return code: the student gets one, and joins from another browser (AC-2.3)
