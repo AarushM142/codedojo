@@ -133,11 +133,32 @@ describe("errors every call can give", () => {
     expect(res.status).toBe(413);
   });
 
-  it("sends the security headers on every reply", async () => {
+  it("sends the Content-Security-Policy of ARCHITECTURE.md, with the Supabase origin in connect-src", async () => {
+    const res = await createApp(deps()).request("/api/health");
+    expect(res.headers.get("content-security-policy")).toBe(
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+      "img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://project.example.test; " +
+      "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    );
+  });
+
+  it("sends Strict-Transport-Security", async () => {
+    const res = await createApp(deps()).request("/api/health");
+    expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000");
+  });
+
+  it("sends X-Content-Type-Options: nosniff", async () => {
     const res = await createApp(deps()).request("/api/health");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("sends Referrer-Policy: no-referrer", async () => {
+    const res = await createApp(deps()).request("/api/health");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
-    expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+
+  it("sends no X-Frame-Options, because frame-ancestors does that job", async () => {
+    const res = await createApp(deps()).request("/api/health");
+    expect(res.headers.get("x-frame-options")).toBeNull();
   });
 });
