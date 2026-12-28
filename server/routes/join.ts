@@ -15,11 +15,14 @@ const BROWSER_LIMIT = 10;
 const ADDRESS_LIMIT = 100;
 const RETRY_SECONDS = 600;
 
+// Postgres refuses a NUL byte in text, so it is a bad request here rather than a server error.
+const noNul = (text: string) => !text.includes("\u0000");
+
 const joinBody = z.object({
-  browser: z.string().min(1).max(100),
-  joinCode: z.string().max(100).optional(),
-  name: z.string().trim().min(1).max(60).optional(),
-  returnCode: z.string().max(100).optional(),
+  browser: z.string().min(1).max(100).refine(noNul),
+  joinCode: z.string().max(100).refine(noNul).optional(),
+  name: z.string().trim().min(1).max(60).refine(noNul).optional(),
+  returnCode: z.string().max(100).refine(noNul).optional(),
 });
 
 /** Tokens and return codes are kept only as SHA-256 hashes, in hex. */

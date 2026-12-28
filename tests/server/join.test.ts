@@ -531,6 +531,70 @@ describe("a wrong code is answered before any name check (AC-2.5, AC-2.6)", () =
   });
 });
 
+describe("a NUL byte in any field is a bad request, not a server error", () => {
+  it("refuses a NUL byte in the name, the code, the browser id and the return code with 400", async () => {
+    const app = appWith();
+    const cls = await seedClass();
+    const cases: unknown[] = [
+      { browser: browserId(), joinCode: cls.code, name: "Ada\u0000Lovelace" },
+      { browser: "b\u0000" + browserId(), joinCode: cls.code, name: "Ada" },
+      { browser: browserId(), joinCode: cls.code.slice(0, 3) + "\u0000" + cls.code.slice(3), name: "Ada" },
+      { browser: browserId(), returnCode: "ABCD\u0000EFGHJ" },
+    ];
+    for (const body of cases) {
+      const res = await postJoin(app, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect((await res.json()).error.code).toBe("bad_request");
+    }
+  });
+});
+
+describe("every stored column is named in the storage note (AC-2.4)", () => {
+  const LINE: Record<string, string> = {
+    1: "your name, the class you joined, and when you joined",
+    2: "the code you submit for each round",
+    3: "each question with its correct answer, what you answered, the result and the times",
+    4: "a scrambled copy of the token that keeps you signed in",
+    5: "a scrambled copy of any return code, with when it expires and whether it was used",
+    6: "while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted",
+    7: "your teacher's email is held by the sign-in service, not by Code Dojo",
+  };
+  const OUTSIDE = ["7"];
+  // Columns that are only bookkeeping inside the server, named here so that a new column must be placed on purpose.
+  const INTERNAL = ["ids", "request_id", "n", "status", "size", "current", "right_count"];
+  const MAP: Record<string, string> = {
+    "students.id": "ids", "students.class_id": "1", "students.name": "1", "students.name_key": "1",
+    "students.token_hash": "4", "students.created_at": "1",
+    "return_codes.student_id": "ids", "return_codes.code_hash": "5", "return_codes.expires_at": "5", "return_codes.used_at": "5",
+    "rounds.id": "ids", "rounds.assignment_id": "ids", "rounds.student_id": "ids", "rounds.request_id": "request_id",
+    "rounds.n": "n", "rounds.status": "status", "rounds.code": "2", "rounds.questions": "3", "rounds.size": "size",
+    "rounds.current": "current", "rounds.opened_at": "3", "rounds.right_count": "right_count",
+    "rounds.created_at": "3", "rounds.finished_at": "3",
+    "answers.round_id": "ids", "answers.idx": "3", "answers.chosen": "3", "answers.is_right": "3",
+    "answers.seconds": "3", "answers.timed_out": "3", "answers.at": "3",
+    "join_misses.id": "ids", "join_misses.kind": "6", "join_misses.who": "6", "join_misses.at": "6",
+  };
+
+  it("maps every column of the five tables to a line of the note or to internal bookkeeping", async () => {
+    const { rows } = await t.pool.query<{ table_name: string; column_name: string }>(
+      `select table_name, column_name from information_schema.columns
+        where table_schema = 'app' and table_name in ('students', 'return_codes', 'rounds', 'answers', 'join_misses')`,
+    );
+    const actual = rows.map((r) => `${r.table_name}.${r.column_name}`).sort();
+    const unmapped = actual.filter((col) => !(col in MAP));
+    expect(unmapped).toEqual([]);
+    expect(Object.keys(MAP).filter((col) => !actual.includes(col))).toEqual([]);
+    for (const target of Object.values(MAP)) {
+      expect(target === "ids" || INTERNAL.includes(target) || target in LINE, target).toBe(true);
+    }
+    const named = new Set(Object.values(MAP));
+    for (const line of Object.keys(LINE)) {
+      if (OUTSIDE.includes(line)) continue;
+      expect(named.has(line), `line ${line} names a column`).toBe(true);
+    }
+  });
+});
+
 describe("addresses and the sweep (AC-2.4, AC-2.5)", () => {
   it("counts IPv6 addresses by their first 64 bits", () => {
     expect(addressKey("2001:db8:1:2:aaaa::1")).toBe(addressKey("2001:db8:1:2:ffff:0:0:9"));

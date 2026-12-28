@@ -118,14 +118,15 @@ export default function Join({ segments }: PageProps) {
         <div className="fine storage">
           <p>Code Dojo keeps these on its server:</p>
           <ul>
-            <li>your name, and the class you joined</li>
+            <li>your name, the class you joined, and when you joined</li>
+            <li>the code you submit for each round</li>
             <li>each question with its correct answer, what you answered, the result and the times</li>
             <li>a scrambled copy of the token that keeps you signed in</li>
             <li>a scrambled copy of any return code, with when it expires and whether it was used</li>
             <li>while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted</li>
             <li>your teacher's email is held by the sign-in service, not by Code Dojo</li>
           </ul>
-          <p>This browser keeps: your sign-in token, your name, the class you joined (its name and id), the class code you joined with, and a random browser id.</p>
+          <p>This browser keeps: your sign-in token, your student id, your name, the class you joined (its name and id), the class code you joined with, and a random browser id.</p>
           <p>No email or password is asked.</p>
         </div>
         {returnMode ? (

@@ -97,9 +97,19 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
   ok(noteBox && nameBox && noteBox.y < nameBox.y, "the storage note is shown above the name field, before a name is typed");
   ok((await note.innerText()).includes("No email or password is asked."), "the note says no email or password is asked");
   const noteText = await note.innerText();
-  ok(noteText.includes("while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted"), "the note says what a wrong code holds, and for how long");
-  ok(noteText.includes("a scrambled copy of the token that keeps you signed in") && noteText.includes("a scrambled copy of any return code, with when it expires and whether it was used"), "the note lists the scrambled token and return code, as AC-2.4 does");
-  ok(noteText.includes("This browser keeps: your sign-in token, your name, the class you joined (its name and id), the class code you joined with, and a random browser id."), "the note says what this browser keeps");
+  const NOTE_LINES = [
+    "your name, the class you joined, and when you joined",
+    "the code you submit for each round",
+    "each question with its correct answer, what you answered, the result and the times",
+    "a scrambled copy of the token that keeps you signed in",
+    "a scrambled copy of any return code, with when it expires and whether it was used",
+    "while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted",
+    "your teacher's email is held by the sign-in service, not by Code Dojo",
+  ];
+  ok(noteText.startsWith("Code Dojo keeps these on its server:"), "the note opens with what the server keeps");
+  ok((await note.locator("li").count()) === NOTE_LINES.length, "the note has exactly one item for each line the storage plan lists");
+  for (const line of NOTE_LINES) ok(noteText.includes(line), `the note lists: ${line}`);
+  ok(noteText.includes("This browser keeps: your sign-in token, your student id, your name, the class you joined (its name and id), the class code you joined with, and a random browser id."), "the note says what this browser keeps");
   ok(await page.getByRole("button", { name: "I have a return code" }).isVisible(), "the return-code link is shown");
   await shot(page, "join-1440-empty");
 
