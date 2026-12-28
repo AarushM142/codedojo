@@ -1,0 +1,18 @@
+/* The teacher's board (A12). Colours and fonts come from the variables in styles.css. */
+.board table{width:100%;border-collapse:collapse;min-width:44rem}
+.board th,.board td{padding:.6rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.board thead th{font:700 .9rem var(--body);color:var(--soft)}
+.board td small{display:block;color:var(--soft);margin-top:.25rem}
+.board .detail td{background:var(--cloth)}
+.board .detail p{margin:.25rem 0}
+.board .verdict{width:100%;min-height:2.6rem}
+
+@media (max-width:640px){
+  .board table{min-width:0}
+  .board thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .board tr.row{display:block;border:1.5px solid var(--indigo);background:var(--paper);margin:0 0 1rem;padding:.4rem .6rem}
+  .board tr.row th,.board tr.row td{display:block;border:0;padding:.3rem 0}
+  .board td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--soft)}
+  .board tr.detail{display:block}
+  .board tr.detail td{display:block;padding:.6rem}
+}
