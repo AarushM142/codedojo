@@ -29,6 +29,25 @@ await page.goto(url);
 await page.getByRole("heading").first().waitFor();
 const before = new Set(await scripts());
 ok(!(await page.getByRole("link", { name: "Library" }).count()), "the library link is hidden while the library is not ready");
+// The header links reach the class area. Each is found by its role and exact name, and the page it opens is checked.
+for (const [name, route, words] of [["Join a class", "#/join", "Join your class"], ["Teach", "#/teach", "Sign in to Code Dojo"]]) {
+  await page.goto(url);
+  await page.getByRole("heading").first().waitFor();
+  await page.locator("header.top nav").getByRole("link", { name, exact: true }).click();
+  await page.getByText(words, { exact: false }).waitFor({ timeout: 10000 });
+  ok(new URL(page.url()).hash === route, `the "${name}" header link opens ${route}`);
+  ok((await page.locator("header.top nav").getByRole("link", { name, exact: true }).getAttribute("aria-current")) === "page", `the "${name}" header link is marked as the current page`);
+}
+// At 375px wide the home page does not scroll sideways, and both links sit inside the screen.
+await page.setViewportSize({ width: 375, height: 812 });
+await page.goto(url);
+await page.getByRole("heading").first().waitFor();
+ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 375, "the home page does not scroll sideways at 375px wide");
+for (const name of ["Join a class", "Teach"]) {
+  const box = await page.locator("header.top nav").getByRole("link", { name, exact: true }).boundingBox();
+  ok(!!box && box.x >= 0 && box.x + box.width <= 375, `the "${name}" link is visible inside 375px`);
+}
+await page.setViewportSize({ width: 1440, height: 900 });
 for (const [route, words] of routes) {
   await page.goto(`${url}${route}`);
   await page.getByText(words, { exact: false }).waitFor({ timeout: 10000 });
