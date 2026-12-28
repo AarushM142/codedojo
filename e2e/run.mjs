@@ -1,6 +1,6 @@
-// Runs the browser tests in e2e/, all at once, each on its own port. `npm run e2e` runs every test it finds;
+// Runs the browser tests in e2e/, all at once, except the ones that share the API's port. `npm run e2e` runs every test it finds;
 // `npm run e2e -- learn/library` runs e2e/learn/library.mjs only. Run `npm run build` first.
-import { readdirSync, existsSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, relative, resolve } from "node:path";
@@ -43,7 +43,15 @@ function runOne(file) {
   });
 }
 
-const results = await Promise.all(files.map(runOne));
+// The class tests that start the API all use its one port, so they take turns. The rest run at once.
+const sharesPort = (file) => /\bAPI_PORT\b|\b8787\b|class\/lib\.mjs|from "\.\/lib\.mjs"/.test(readFileSync(file, "utf8")) && relative(dir, file).replaceAll("\\", "/").startsWith("class/");
+async function inTurn(list) {
+  const done = [];
+  for (const file of list) done.push(await runOne(file));
+  return done;
+}
+const [apart, together] = await Promise.all([inTurn(files.filter(sharesPort)), Promise.all(files.filter((f) => !sharesPort(f)).map(runOne))]);
+const results = [...together, ...apart].sort((a, b) => a.name.localeCompare(b.name));
 let failed = 0;
 for (const { name, code, output } of results) {
   console.log(`\n=== e2e/${name} (${code === 0 ? "passed" : `failed, exit ${code}`}) ===`);
