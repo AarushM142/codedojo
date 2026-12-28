@@ -101,7 +101,7 @@ function App() {
           : page === "instructor" ? <Instructor />
           : page === "practise" ? <Practise />
           : page === "library" ? <Library path={segments.slice(1)} query={new URLSearchParams(search)} />
-          : ["teach", "join", "class"].includes(page) ? <ClassArea segments={segments} />
+          : ["teach", "join", "class", "settings"].includes(page) ? <ClassArea segments={segments} />
           : <Home />}
       </Suspense>
     </>
