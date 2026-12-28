@@ -4,15 +4,17 @@ import { ok, start } from "../lib.mjs";
 
 const { url, visitor, watch, end } = await start(4200);
 const page = watch(await (await visitor()).newPage());
+// The teach pages ask the API for their sign-in settings. This test runs no API, so the settings are given here.
+await page.route("**/api/config", (route) => route.fulfill({ json: { supabaseUrl: "https://project.example.test", supabasePublishableKey: "sb_publishable_test", languages: ["js"] } }));
 const scripts = () => page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.endsWith(".js")));
 
 const routes = [
-  ["#/teach", "This page is not ready yet."],
-  ["#/teach/enter/abc123", "This page is not ready yet."],
-  ["#/teach/class/c1", "This page is not ready yet."],
-  ["#/teach/class/c1/new", "This page is not ready yet."],
+  ["#/teach", "Sign in to Code Dojo"],
+  ["#/teach/enter/abc123", "Sign in to Code Dojo"],
+  ["#/teach/class/c1", "This class did not load."],
+  ["#/teach/class/c1/new", "New assignment"],
   ["#/teach/assignment/a1", "This page is not ready yet."],
-  ["#/teach/assignment/a1/edit", "This page is not ready yet."],
+  ["#/teach/assignment/a1/edit", "Sign in to Code Dojo to open this assignment"],
   ["#/teach/assignment/a1/sheets", "This page is not ready yet."],
   ["#/teach/assignment/a1/student/s1", "This page is not ready yet."],
   ["#/join", "Join your class"],

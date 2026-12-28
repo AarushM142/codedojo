@@ -1,0 +1,28 @@
+/* Instructor pages. Colours, fonts and the shared classes come from src/styles.css. */
+.teach-form { display: grid; gap: .45rem; margin: 1rem 0; max-width: 42rem }
+.teach-form label, .label-like { font-weight: 700; margin-top: .6rem }
+.teach-form input, .teach-form textarea, .teach-form select { width: 100%; max-width: 100% }
+.teach-form textarea.code { font-family: var(--code) }
+.teach-form .primary { justify-self: start }
+.teach fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .45rem }
+.teach .call-row { display: grid; gap: .3rem .6rem; grid-template-columns: 1fr auto; align-items: end }
+.teach .call-row label { grid-column: 1 / -1 }
+.teach .call-row input { font-family: var(--code) }
+.teach .join-code code { font-family: var(--code); font-size: 1.6rem; letter-spacing: .12em; font-weight: 700 }
+.teach .buttons { display: flex; flex-wrap: wrap; gap: .5rem }
+.teach .compile { margin: .8rem 0 }
+.teach td small { display: block; margin-top: .3rem }
+.teach .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.teach-sign-in .lede { margin: .8rem 0 1.2rem }
+@media (max-width: 480px) {
+  .teach-sign-in > button, .teach .actions > button { width: 100% }
+  .teach .call-row { grid-template-columns: 1fr }
+}
+/* Small screens: each table row becomes a stacked block, label above value (design: Breakpoints). */
+@media (max-width: 600px) {
+  .teach table, .teach tbody, .teach tr, .teach td { display: block; width: 100% }
+  .teach thead { display: none }
+  .teach tr { border-bottom: 1px solid var(--line); padding: .4rem 0 }
+  .teach td { border: 0; padding: .3rem .75rem }
+  .teach td[data-label]::before { content: attr(data-label); display: block; font-weight: 700; font-size: .85rem; color: var(--soft) }
+}

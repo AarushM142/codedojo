@@ -1,6 +1,6 @@
 // Dev stack for the class area: a throwaway Postgres, a pretend Supabase Auth, the API and the app.
 // Started by `npm run dev:server`. Nothing here talks to a real Supabase project.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
@@ -37,51 +37,68 @@ await admin.connect();
 await admin.query(MIGRATION);
 await admin.end();
 
-// 2. A pretend Supabase Auth: sign-in links are printed, not emailed.
+// 2. A pretend Supabase Auth with a stand-in for Google sign-in. It never talks to Google: /auth/v1/authorize
+// sends the browser straight back with a code, and /auth/v1/token checks the PKCE verifier like Supabase does.
 const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "dev-key", alg: "ES256", use: "sig" };
 const authPort = await freePort();
 const authUrl = `http://127.0.0.1:${authPort}`;
-const pendingLinks = new Map();
-const userIds = new Map();
+const pendingCodes = new Map();
+const userId = randomUUID();
+// The next sign-in's outcome: "ok", "cancel" (Google sends access_denied) or "fail" (the code exchange is refused).
+let nextOutcome = "ok";
 
 async function readJson(req) {
   let text = "";
   for await (const chunk of req) text += chunk;
   return text ? JSON.parse(text) : {};
 }
+const challengeOf = (verifier) => createHash("sha256").update(verifier).digest("base64url");
 
 const auth = createHttpServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
+  res.setHeader("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info, x-supabase-api-version");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
   const send = (status, body) => { res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body)); };
   const url = new URL(req.url, authUrl);
   try {
     if (req.method === "GET" && url.pathname === "/auth/v1/.well-known/jwks.json") return send(200, { keys: [jwk] });
-    if (req.method === "POST" && url.pathname === "/auth/v1/otp") {
-      const { email } = await readJson(req);
-      if (typeof email !== "string" || !email.includes("@")) return send(400, { error: "bad email" });
-      const hash = randomBytes(16).toString("hex");
-      pendingLinks.set(hash, email);
-      console.log(`Sign-in link for ${email}: http://localhost:5173/#/teach/enter/${hash}`);
-      return send(200, {});
+    if (req.method === "POST" && url.pathname === "/stand-in/outcome") {
+      const { outcome } = await readJson(req);
+      if (!["ok", "cancel", "fail"].includes(outcome)) return send(400, { error: "bad outcome" });
+      nextOutcome = outcome;
+      return send(200, { outcome });
     }
-    if (req.method === "POST" && url.pathname === "/auth/v1/verify") {
-      const { token_hash: hash } = await readJson(req);
-      const email = pendingLinks.get(hash);
-      if (!email) return send(403, { error: "otp_expired", msg: "This link was used or has expired." });
-      pendingLinks.delete(hash);
-      if (!userIds.has(email)) userIds.set(email, randomUUID());
-      const id = userIds.get(email);
+    if (req.method === "GET" && url.pathname === "/auth/v1/authorize") {
+      const back = new URL(url.searchParams.get("redirect_to") ?? "");
+      const outcome = nextOutcome;
+      nextOutcome = "ok";
+      // As GoTrue does, the answer goes in the query, before the # of a hash route: /?code=...#/teach.
+      if (outcome === "cancel") { back.searchParams.set("error", "access_denied"); back.searchParams.set("error_description", "The user cancelled"); }
+      else {
+        const code = randomBytes(16).toString("hex");
+        pendingCodes.set(code, { challenge: url.searchParams.get("code_challenge") ?? "", outcome });
+        back.searchParams.set("code", code);
+      }
+      res.writeHead(302, { Location: back.toString() }).end();
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce") {
+      const { auth_code: code, code_verifier: verifier } = await readJson(req);
+      const pending = pendingCodes.get(code);
+      pendingCodes.delete(code);
+      if (!pending || pending.outcome === "fail" || typeof verifier !== "string" || challengeOf(verifier) !== pending.challenge) {
+        return send(400, { error: "invalid_grant", error_description: "Invalid authorization code." });
+      }
+      const email = "instructor@example.test";
       const access_token = await new SignJWT({ email, role: "authenticated", is_anonymous: false })
         .setProtectedHeader({ alg: "ES256", kid: "dev-key" })
-        .setSubject(id).setAudience("authenticated").setIssuer(`${authUrl}/auth/v1`)
+        .setSubject(userId).setAudience("authenticated").setIssuer(`${authUrl}/auth/v1`)
         .setIssuedAt().setExpirationTime("1h").sign(privateKey);
       return send(200, {
         access_token, token_type: "bearer", expires_in: 3600, refresh_token: randomBytes(16).toString("hex"),
-        user: { id, aud: "authenticated", role: "authenticated", email },
+        user: { id: userId, aud: "authenticated", role: "authenticated", email },
       });
     }
     send(404, { error: "not found" });
