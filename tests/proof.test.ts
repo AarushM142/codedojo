@@ -68,6 +68,19 @@ describe("a file from a student", () => {
     expect(row.problems).toEqual([]);
     expect(row.facts.first).toBe(3);
   });
+  it("a computer that stalls while the checks run does not turn an honest file into a mismatch", async () => {
+    // Every press of Save is followed by 300 ms in which nothing else can run, as on a heavily loaded computer.
+    const click = HTMLElement.prototype.click;
+    const spy = vi.spyOn(HTMLElement.prototype, "click").mockImplementation(function (this: HTMLElement) {
+      click.call(this);
+      setTimeout(() => { const end = Date.now() + 300; while (Date.now() < end); }, 10);
+    });
+    try {
+      const row = await again(sampleProofs.find((p) => p.name.endsWith("F"))!);
+      expect(row.problems).toEqual([]);
+      expect(row.source).toBe("checked");
+    } finally { spy.mockRestore(); }
+  });
   it("an edited answer does not match, and the run decides the score", async () => {
     const edits: ((p: any) => void)[] = [
       (p) => { p.rounds[0].answers[2].right = true; },
