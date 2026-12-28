@@ -22,4 +22,9 @@ function runner(): Plugin {
   };
 }
 
-export default defineConfig({ base: "./", plugins: [react(), runner()], build: { chunkSizeWarningLimit: 2500 } });
+export default defineConfig({
+  base: "./",
+  plugins: [react(), runner()],
+  build: { chunkSizeWarningLimit: 2500 },
+  server: { proxy: { "/api": "http://localhost:8787" } },
+});
