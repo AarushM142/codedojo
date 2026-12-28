@@ -524,14 +524,14 @@ for (const width of [375, 768, 1440]) {
   await context.close();
 }
 
-// --- Sign out, in this browser only: once with a good connection, once with the connection lost.
+// --- Log out, in this browser only: once with a good connection, once with the connection lost.
 for (const lost of [false, true]) {
   const when = lost ? "with the connection lost" : "with a connection";
   const { context, page } = await newPage(lost ? 375 : 1440);
   await signIn(page);
   await page.getByText("Loading your classes...").waitFor({ state: "hidden", timeout: 15000 });
-  const button = page.getByRole("button", { name: "Sign out" });
-  ok(await button.isVisible() && (!lost || (await button.boundingBox()).height >= 44), `${when}: Sign out shows${lost ? ", at least 44 pixels high on a phone" : ""}`);
+  const button = page.locator("main").getByRole("button", { name: "Log out" });
+  ok(await button.isVisible() && (!lost || (await button.boundingBox()).height >= 44), `${when}: Log out shows${lost ? ", at least 44 pixels high on a phone" : ""}`);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${when}: the classes page does not scroll sideways`);
   await shot(page, `classes-signed-in-${lost ? 375 : 1440}`);
   if (lost) await page.route("**/auth/v1/logout*", cut);
@@ -546,9 +546,137 @@ for (const lost of [false, true]) {
   await context.close();
 }
 
-// Refusals the test causes on purpose: a failed exchange (400) and an old join code (404). Requests the test cut on
+// --- The menu for a teacher: Settings and Log out, Log in gone. It updates at once in a second tab, and works offline.
+const menuShot = (page, name) => page.locator("header.top").screenshot({ path: join(SHOTS, `${name}.png`) });
+{
+  const { context, page } = await newPage(1440);
+  await page.goto(url);
+  await page.getByRole("heading").first().waitFor();
+  const menu = page.locator("header.top nav");
+  ok((await menu.getByRole("link", { name: "Log in", exact: true }).count()) === 1, "signed out, the menu offers Log in");
+  await menuShot(page, "menu-1440-nobody-teach");
+  await signIn(page);
+  ok((await menu.getByRole("link", { name: "Log in", exact: true }).count()) === 0, "signed in, the menu no longer offers Log in");
+  ok((await menu.getByRole("button", { name: "Log out" }).count()) === 1, "signed in, the menu offers Log out");
+  await menu.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  ok((await menu.getByRole("link", { name: "Settings", exact: true }).getAttribute("aria-current")) === "page", "the Settings link is marked as the current page");
+  await page.getByText("Signed in with Google as instructor@example.test.").waitFor({ timeout: 15000 });
+  ok(true, "settings shows the Google email of the signed-in teacher");
+  await shot(page, "settings-1440-teacher");
+  await menuShot(page, "menu-1440-teacher");
+
+  // A second tab in the same browser sees the change at once: the first tab's menu changes to Log in with no reload.
+  const other = watch(await context.newPage());
+  await other.goto(`${url}#/teach`);
+  await other.getByRole("heading", { name: "Your classes" }).waitFor({ timeout: 15000 });
+  await other.locator("header.top nav").getByRole("button", { name: "Log out" }).click();
+  await other.getByRole("heading", { name: "Sign in to Code Dojo" }).waitFor({ timeout: 15000 });
+  await menu.getByRole("link", { name: "Log in", exact: true }).waitFor({ timeout: 10000 });
+  ok((await menu.getByRole("button", { name: "Log out" }).count()) === 0, "a sign-out in a second tab changes the first tab's menu at once");
+  await other.close();
+  await context.close();
+}
+
+const menuClassId = (await pool.query("select id from app.classes where name = 'Chemistry'")).rows[0].id;
+// Log out from the menu on a class page: the page is cleared, the session is gone, and it works with no connection.
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  await page.goto(`${url}#/teach/class/${menuClassId}`);
+  await page.getByRole("heading", { name: "Chemistry" }).waitFor({ timeout: 15000 });
+  // No connection: every call to the API and the sign-in service is cut, as the requests the test cuts on purpose.
+  await page.route("**/api/**", cut);
+  await page.route("**/auth/v1/**", cut);
+  await page.locator("header.top nav").getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("heading", { name: "Sign in to Code Dojo" }).waitFor({ timeout: 15000 });
+  ok((await statusText(page)) === "You are signed out.", "the menu's Log out says You are signed out. with no connection");
+  ok(!(await page.locator("main").innerText()).includes("Chemistry"), "after the menu's Log out, no class is left on the page");
+  ok((await page.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*auth-token$/.test(k)))).length === 0, "after the menu's Log out, no teacher session is left in the browser");
+  ok((await page.locator("header.top nav").getByRole("link", { name: "Log in", exact: true }).count()) === 1, "after the menu's Log out, the menu offers Log in");
+  await menuShot(page, "menu-1440-after-logout");
+  await context.close();
+}
+
+// Log out after a fresh load of a class page, with the server and the sign-in service blocked: the page is cleared,
+// the signed-out message shows, and it has keyboard focus.
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  const fresh = watch(await context.newPage());
+  await fresh.route("**/api/config", cut);
+  await fresh.route("**/auth/v1/**", cut);
+  await fresh.goto(`${url}#/teach/class/${menuClassId}`);
+  const freshLogOut = fresh.locator("header.top nav").getByRole("button", { name: "Log out" });
+  await freshLogOut.waitFor({ timeout: 15000 });
+  await freshLogOut.click();
+  await fresh.getByRole("heading", { name: "Sign in to Code Dojo" }).waitFor({ timeout: 15000 });
+  ok((await statusText(fresh)) === "You are signed out.", "after a fresh load with no connection, Log out still says You are signed out.");
+  ok((await fresh.evaluate(() => document.activeElement?.textContent)) === "You are signed out.", "the signed-out message has keyboard focus");
+  ok(!(await fresh.locator("main").innerText()).includes("Chemistry"), "after a fresh-load Log out, no class is left on the page");
+  ok((await fresh.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*auth-token$/.test(k)))).length === 0, "after a fresh-load Log out, no teacher session is left in the browser");
+  await fresh.close();
+  await context.close();
+}
+
+// The API refuses a session that still looks good in the browser. With the sign-in service cut off, the session is kept.
+// When the sign-in service says that it is dead, the session is removed and the menu corrects itself with no reload.
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*auth-token$/.test(k)).length);
+  const menuHas = (role, name) => page.locator("header.top nav").getByRole(role, { name, exact: true });
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*auth-token$/.test(k));
+    const session = JSON.parse(localStorage.getItem(key));
+    session.access_token = session.access_token.replace(/[^.]+$/, (signature) => signature.split("").reverse().join(""));
+    localStorage.setItem(key, JSON.stringify(session));
+  });
+  await page.route("**/auth/v1/token**", cut);
+  await page.goto(`${url}#/settings`);
+  await page.reload();
+  await page.goto(`${url}#/teach/class/${menuClassId}`);
+  await page.getByRole("link", { name: "Go to sign in" }).waitFor({ timeout: 60000 });
+  ok((await stored()) === 1 && (await menuHas("button", "Log out").count()) === 1, "a refused call keeps the session when the sign-in service cannot be reached");
+  await page.unroute("**/auth/v1/token**", cut);
+  await page.goto(`${url}#/settings`);
+  // A fresh page: the Supabase client waits a minute after a failed refresh before it tries again.
+  await page.reload();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.goto(`${url}#/teach/class/${menuClassId}`);
+  await menuHas("link", "Log in").waitFor({ timeout: 15000 });
+  ok((await stored()) === 0 && (await menuHas("button", "Log out").count()) === 0, "a session that the sign-in service says is dead is removed, and the menu offers Log in with no reload");
+  await context.close();
+}
+
+// The teacher's menu and settings on a phone: everything fits, and each target is at least 44 pixels high.
+{
+  const { context, page } = await newPage(360);
+  await signIn(page);
+  const menu = page.locator("header.top nav");
+  await menuShot(page, "menu-360-teacher");
+  for (const width of [360, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${url}#/settings`);
+    await page.getByRole("heading", { name: "Settings" }).waitFor();
+    ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `teacher settings fit at ${width}px with no sideways scroll`);
+    const boxes = await menu.locator("a, button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+    ok(boxes.every((b) => b.height >= 44 && b.x >= 0 && b.x + b.width <= width), `teacher menu targets are at least 44px high and inside ${width}px`);
+    await shot(page, `settings-${width}-teacher`);
+  }
+  // Log out on the settings page: the signed-out message on #/teach has focus.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${url}#/settings`);
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.locator("main").getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("heading", { name: "Sign in to Code Dojo" }).waitFor({ timeout: 15000 });
+  ok((await page.evaluate(() => document.activeElement?.textContent)) === "You are signed out.", "Log out on the settings page leaves focus on the signed-out message");
+  await context.close();
+}
+
+// Refusals the test causes on purpose: a failed exchange (400), a refused session (401) and an old join code (404). Requests the test cut on
 // purpose show as net::ERR_FAILED, and only as many as `cuts` are set aside. Any other console error still fails the run.
-const REFUSED = /the server responded with a status of (400|404) /;
+const REFUSED = /the server responded with a status of (400|401|404) /;
 const CUT = /Failed to load resource: net::ERR_FAILED/;
 let cutLeft = cuts.length;
 for (let i = problems.length - 1; i >= 0; i--) {

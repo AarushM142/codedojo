@@ -11,6 +11,7 @@ const Sheets = lazy(() => import("./teach/Sheets"));
 const Join = lazy(() => import("./join/Join"));
 const ClassHome = lazy(() => import("./join/ClassHome"));
 const Submit = lazy(() => import("./join/Submit"));
+const Settings = lazy(() => import("./Settings"));
 
 /** `segments` is the address split at each `/`, starting with the area, so a page reads its id from segments[2]. */
 export interface PageProps { segments: string[] }
@@ -29,6 +30,7 @@ function pageOf(segments: string[]): ComponentType<PageProps> {
   }
   if (area === "join") return Join;
   if (area === "class") return first === undefined ? ClassHome : Submit;
+  if (area === "settings") return Settings;
   return SignIn;
 }
 

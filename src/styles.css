@@ -28,6 +28,7 @@ button:disabled{opacity:.6;cursor:default}
 .brand{font:700 1.2rem var(--display);letter-spacing:-.03em;display:flex;align-items:center;gap:.5rem;min-height:44px}
 .logo{width:34px;height:28px;flex:none;display:block}
 nav{display:flex;flex-wrap:wrap;gap:.5rem 1.4rem}nav a{padding:.25rem 0;border-bottom:2px solid transparent;color:var(--soft)}nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-bottom-color:var(--accent)}nav a.join{color:#fff;background:var(--ink);border:0;border-right:4px solid var(--accent);border-radius:var(--shape);padding:.5rem 1rem .5rem 1.1rem}nav a.join[aria-current]{color:#fff;border-bottom-color:var(--accent)}
+nav button{font:inherit;color:var(--soft);background:none;border:0;border-radius:0;min-height:44px;padding:.25rem 0;cursor:pointer;text-decoration:none}nav button:hover{color:var(--ink);background:none;border:0}
 
 /* The one decorative idea: a repair is a patch sewn on with visible thread. */
 .patch{position:relative;background:var(--ink);color:#fff;padding:1.9rem 2rem 1.9rem clamp(36px,6vw,90px);border-radius:clamp(36px,6vw,90px) 0 0 clamp(36px,6vw,90px);border-right:8px solid var(--lit)}
@@ -254,3 +255,14 @@ nav a[aria-current]:not(.join)::after{content:"";position:absolute;left:0;right:
   .home .more,.tiles .more,button.quiet,a.back{display:inline-flex;align-items:center}
 }
 @media(max-width:380px){.home .code{font-size:10.5px}.home .code .line{font-size:21px}}
+
+/* Settings: panels in the mist style with a round left edge, and the same button shapes as the rest of the site. */
+.settings-page{max-width:44rem}
+.account-panel{background:var(--mist);border-radius:var(--shape);border-right:8px solid var(--line);padding:1.1rem 1.4rem 1.3rem clamp(20px,3vw,36px);margin-top:1.4rem}
+.account-panel h2{margin-bottom:.4rem}
+.account-panel p{margin:.5rem 0}
+.plain{list-style:none;padding:0;margin:0}
+.plain li+li{margin-top:1.2rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.leave{margin-top:.8rem;background:#fff;border-radius:var(--shape);border-right:8px solid var(--ink);padding:1rem 1.2rem}
+.actions-row{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin-top:.8rem}
+@media(max-width:480px){.account-panel{padding-inline:18px}}

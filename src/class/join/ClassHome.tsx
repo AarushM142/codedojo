@@ -97,6 +97,7 @@ export default function ClassHome() {
       <h1>{saved.className}</h1>
       <p className="lede">You are signed in as {saved.name} on this browser.</p>
       <OpenAssignments saved={saved} />
+      <p className="fine"><a href="#/settings">Leave this class on this browser</a></p>
     </main>
   );
 }
