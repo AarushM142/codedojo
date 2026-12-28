@@ -101,9 +101,9 @@ export function Fix({ challenge: c }: { challenge: ChallengeMeta }) {
 
   async function copyAll() {
     const marker = state.marker ? `\n${markerText(s.token)}` : "";
-    const code = (name: string) => (state.marker && name === "App.tsx" ? trapCode(s.files[name], s.token) : s.files[name]);
-    const text = `${c.report}\n\n${c.task}${marker}\n\n${c.files.map((f) => `// ${f.name}\n${code(f.name)}`).join("\n\n")}`;
-    try { await navigator.clipboard.writeText(text); noteCopy(c.id, text); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    const all = (code: (name: string) => string) => `${c.report}\n\n${c.task}${marker}\n\n${c.files.map((f) => `// ${f.name}\n${code(f.name)}`).join("\n\n")}`;
+    const text = all((name) => (state.marker && name === "App.tsx" ? trapCode(s.files[name], s.token) : s.files[name]));
+    try { await navigator.clipboard.writeText(text); noteCopy(c.id, all((name) => s.files[name])); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { setProblem("The browser blocked copying. Select the text and copy it by hand."); }
   }
 
@@ -145,7 +145,7 @@ export function Fix({ challenge: c }: { challenge: ChallengeMeta }) {
           <button className="quiet" onClick={copyAll}>{copied ? "Copied" : "Copy task and code"}</button>
           <button className="quiet" onClick={reset}>Start over</button>
         </div>
-        <Editor key={`${c.id}/${file}`} file={file} value={s.files[file]} readOnly={!current.editable} trap={state.marker && file === "App.tsx" ? s.token : undefined}
+        <Editor key={`${c.id}/${file}`} file={file} value={s.files[file]} readOnly={!current.editable} token={s.token} trap={state.marker && file === "App.tsx"}
           onChange={(v) => updateSession(c.id, (x) => ({ files: { ...x.files, [file]: v } }))}
           onCopy={(text) => noteCopy(c.id, text)} onPaste={(text) => notePaste(c.id, text, file)} />
         <div className="actions">

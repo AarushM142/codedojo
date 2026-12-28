@@ -18,8 +18,8 @@ const colours = HighlightStyle.define([
   { tag: t.function(t.variableName), color: "#2c49a0" },
 ]);
 
-/** trap: the session token. When set, copied function code carries the hidden line and a paste loses it. */
-interface Props { file: string; value: string; readOnly: boolean; trap?: string; onChange(v: string): void; onPaste?(text: string): void; onCopy?(text: string): void }
+/** token: the session's token. A paste or drop loses its hidden line in any tab. trap: copies carry the hidden line too. */
+interface Props { file: string; value: string; readOnly: boolean; token?: string; trap?: boolean; onChange(v: string): void; onPaste?(text: string): void; onCopy?(text: string): void }
 
 /** What CodeMirror puts on the clipboard: the selections, or whole lines when nothing is selected. */
 const selected = ({ state }: EditorView) => {
@@ -34,8 +34,7 @@ export function Editor(props: Props) {
   latest.current = props;
 
   useEffect(() => {
-    // Takes the hidden line out of pasted text, but only where a trap is set.
-    const clean = (text: string) => (latest.current.trap ? stripTrap(text) : text);
+    const clean = (text: string) => stripTrap(text);
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
@@ -60,9 +59,9 @@ export function Editor(props: Props) {
           EditorView.clipboardInputFilter.of((text) => clean(text)),
           EditorView.domEventHandlers({
             copy(e, v) {
-              const text = selected(v), token = latest.current.trap;
+              const text = selected(v), { trap, token } = latest.current;
               latest.current.onCopy?.(text);
-              const out = token ? trapCode(text, token) : text;
+              const out = trap && token ? trapCode(text, token) : text;
               if (out === text || !e.clipboardData) return false;
               e.clipboardData.setData("text/plain", out);
               e.preventDefault();

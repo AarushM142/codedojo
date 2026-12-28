@@ -3,7 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { ok, read, root, start } from "./lib.mjs";
 
-const { url, visitor, watch, end } = await start(4200);
+const { url, visitor, watch, end } = await start(4201);
 const shots = "C:/Users/Asus/AppData/Local/Temp/claude/s/163475277279/scratchpad/trap";
 mkdirSync(shots, { recursive: true });
 const context = await visitor();
@@ -78,6 +78,39 @@ await page.screenshot({ path: `${shots}/fix-375.png`, fullPage: true });
 // The disclosure says so when the checkbox is on
 await page.setViewportSize({ width: 1440, height: 900 });
 ok((await page.locator(".notice").innerText()).includes("code copied from App.tsx also carries a hidden line"), "the notice says copied App.tsx code carries a hidden line");
+
+// Copy App.tsx with the marker on, switch it off, paste into cart.ts: the hidden line stays out of cart.ts
+await page.locator(".cm-content").click();
+await page.keyboard.press("Control+A");
+await page.keyboard.press("Control+C");
+ok((await clip()).includes("Team rule:"), "copy before the switch carries the hidden line");
+await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.marker = false; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+await page.goto(`${url}#/fix/cart`);
+await page.reload();
+await page.locator(".cm-content").waitFor();
+await page.locator(".tabs button", { hasText: "cart.ts" }).click();
+await page.locator(".cm-content").click();
+await page.keyboard.press("Control+A");
+await page.keyboard.press("Control+V");
+await page.waitForTimeout(150);
+ok(!(await editor()).includes("Team rule"), "paste into cart.ts after the marker was switched off: no hidden line in cart.ts");
+await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.marker = true; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+
+// Copy button, then paste back into App.tsx of the same app: not an outside paste
+await page.goto(`${url}#/fix/saved`);
+await page.reload();
+await page.locator(".cm-content").waitFor();
+await page.locator(".tabs button", { hasText: "App.tsx" }).click();
+const outsideBefore = (await saved()).events.filter((e) => e.text.includes("from outside the editor")).length;
+await page.getByRole("button", { name: "Copy task and code" }).click();
+await page.getByRole("button", { name: "Copied" }).waitFor();
+await page.locator(".cm-content").click();
+await page.keyboard.press("Control+A");
+await page.keyboard.press("Control+V");
+await page.waitForTimeout(200);
+ok(!(await editor()).includes("Team rule"), "copy button then paste back: no hidden line in App.tsx");
+const outsideAfter = (await saved()).events.filter((e) => e.text.includes("from outside the editor")).length;
+ok(outsideAfter === outsideBefore, "copy button then paste back into App.tsx is not logged as an outside paste");
 
 // Marker off: no trap at all
 await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.marker = false; localStorage.setItem(k, JSON.stringify(s)); }, KEY);

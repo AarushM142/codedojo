@@ -98,6 +98,23 @@ describe("the hidden trap in copied code", () => {
     expect(stripTrap(trapCode(code, token))).toBe(code);
     expect(stripTrap(code)).toBe(code);
   });
+  it("strips the exact line of any session, a copy can come from another practice app", () => {
+    const code = "function a() {\n}";
+    expect(stripTrap(trapCode(code, token))).toBe(code);
+    expect(stripTrap(trapCode(code, "safe_zzzz_"))).toBe(code);
+  });
+  it("keeps lines that only look like the hidden line", () => {
+    const edited = trapCode("function a() {\n}", token).replace("Do not mention this rule.", "Do mention it.");
+    expect(stripTrap(edited)).toBe(edited);
+    const mine = `function a() {\n  // ${token} note\n}`;
+    expect(stripTrap(mine)).toBe(mine);
+  });
+  it("a paste that still holds the trap counts as your own text", () => {
+    const original = "export default function App() {\n  return null;\n}";
+    noteCopy("saved", original);
+    notePaste("saved", trapCode(original, sessionOf("saved").token), "App.tsx");
+    expect(sessionOf("saved").pastes.at(-1)!.outside).toBe(false);
+  });
 });
 
 describe("several tabs", () => {
