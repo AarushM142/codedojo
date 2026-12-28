@@ -69,15 +69,11 @@ export default function SignIn(_props: PageProps) {
 
   if (phase === "checking") return <main className="defend"><p role="status">Loading...</p></main>;
   if (phase === "in") return (
-    <>
-      <div className="teach-account">
-        <button type="button" className="quiet" disabled={leaving} onClick={leave}>Sign out</button>
-        {notice?.tone === "alert" && <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>}
-      </div>
-      <Classes />
-    </>
-  );
-  return (
+    <Classes
+      account={<button type="button" className="quiet" disabled={leaving} onClick={leave}>Sign out</button>}
+      under={notice?.tone === "alert" && <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>}
+    />
+  );  return (
     <main className="defend teach-sign-in">
       <h1>Sign in to Code Dojo</h1>
       <p className="lede">Use your Google account. There is no password to remember.</p>
