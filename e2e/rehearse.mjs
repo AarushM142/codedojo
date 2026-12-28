@@ -34,6 +34,7 @@ await page.getByRole("button", { name: "Lock in my prediction" }).click();
 ok(await page.getByText("Not what happened").isVisible() && (await page.locator(".option.truth").innerText()).includes("The old reason goes away"), "0:40 the wrong guess is shown beside what really fails");
 
 // 0:50 Now any function.
+await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Practise" }).click();
 await page.getByRole("link", { name: "Defend any function" }).first().click();
 await page.getByRole("button", { name: "Binary search" }).click();
 await page.getByRole("button", { name: "Ask me three questions" }).click();
@@ -44,7 +45,8 @@ await page.getByRole("button", { name: "Lock in my prediction" }).click();
 ok(await page.getByText("You called it").isVisible(), "1:10 the scripted answer, -1, is right");
 
 // 1:20 The instructor.
-await page.getByRole("link", { name: "Instructor demo" }).click();
+await page.getByRole("link", { name: "Teach a class" }).click();
+await page.getByRole("link", { name: "Just looking? See a sample class" }).click();
 const files = readdirSync(`${root}samples`).map((name) => ({ name, text: read(`samples/${name}`) }));
 const dataTransfer = await page.evaluateHandle((list) => { const d = new DataTransfer(); for (const f of list) d.items.add(new File([f.text], f.name, { type: "application/json" })); return d; }, files);
 await page.locator(".drop").dispatchEvent("drop", { dataTransfer });
@@ -59,7 +61,7 @@ ok((await page.locator(".sheet").innerText()).includes("They said") && (await pa
 await page.screenshot({ path: `${root}screenshots/18-viva-sheet.png`, fullPage: true });
 
 // 1:45 Back to the home page for the close.
-await page.getByRole("link", { name: "Home" }).click();
+await page.getByRole("link", { name: "Code Dojo home" }).click();
 await page.getByRole("heading", { name: "Your code is the examiner" }).waitFor();
 ok(true, "1:45 the close");
 await end();
