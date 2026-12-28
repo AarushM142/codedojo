@@ -29,7 +29,7 @@ beforeAll(async () => {
   t = { name, url, pool, close: () => pool.end() };
   await createBrowserRoles(t.pool);
   await migrate(t.pool);
-});
+}, 120000);
 afterAll(async () => { await t.close(); });
 
 const engine: Engine = {
