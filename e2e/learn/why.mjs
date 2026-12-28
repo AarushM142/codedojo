@@ -17,6 +17,12 @@ async function answer(qs) {
     await page.locator(".reveal h3", { hasText: "Why" }).waitFor({ timeout: 5000 }).catch(() => {});
     const why = await page.locator(".reveal h3 ~ p").allInnerTexts();
     ok(why.length >= 2 && why.join(" ") === q.why?.join(" ") && !/undefined|__/.test(why.join(" ")), `${q.kind}: explained after answering: ${why.join(" ")}`);
+    if (!seen.has(q.kind)) {
+      await page.setViewportSize({ width: 375, height: 900 });
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      ok(wide <= 0, `${q.kind} at 375: no sideways scrolling (${wide})`);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     if (process.env.SHOTS && !seen.has(q.kind)) {
       for (const width of [375, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PageProps } from "../index";
-import { accessToken, signInWithGoogle, supabase } from "../session";
+import { accessToken, signInWithGoogle, signOut, supabase } from "../session";
 import Classes from "./Classes";
 import "./teach.css";
 
@@ -13,6 +13,7 @@ interface Notice { tone: "alert" | "status"; text: string }
 export default function SignIn(_props: PageProps) {
   const [phase, setPhase] = useState<"checking" | "out" | "in">("checking");
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
 
@@ -42,6 +43,19 @@ export default function SignIn(_props: PageProps) {
     if (notice?.tone === "alert") alertRef.current?.focus();
   }, [notice]);
 
+  async function leave() {
+    setLeaving(true);
+    try {
+      await signOut();
+      setPhase("out");
+      setNotice({ tone: "status", text: "You are signed out." });
+    } catch {
+      setNotice({ tone: "alert", text: "Could not sign out. Try again." });
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   async function signIn() {
     setBusy(true);
     setNotice({ tone: "status", text: "Opening Google..." });
@@ -54,7 +68,12 @@ export default function SignIn(_props: PageProps) {
   }
 
   if (phase === "checking") return <main className="defend"><p role="status">Loading...</p></main>;
-  if (phase === "in") return <Classes />;
+  if (phase === "in") return (
+    <Classes
+      account={<button type="button" className="quiet" disabled={leaving} onClick={leave}>Sign out</button>}
+      under={notice?.tone === "alert" && <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>}
+    />
+  );
   return (
     <main className="defend teach-sign-in">
       <h1>Sign in to Code Dojo</h1>

@@ -56,6 +56,7 @@ const standIn = createServer(async (req, res) => {
   const url = new URL(req.url, AUTH_URL);
   try {
     if (req.method === "GET" && url.pathname === "/auth/v1/.well-known/jwks.json") return send(200, { keys: [jwk] });
+    if (req.method === "POST" && url.pathname === "/auth/v1/logout") return res.writeHead(204).end();
     if (req.method === "POST" && url.pathname === "/stand-in/outcome") {
       const { outcome } = await readJson(req);
       nextOutcome = outcome;
@@ -155,6 +156,7 @@ await p1.getByRole("heading", { name: "Your classes" }).waitFor({ timeout: 15000
 ok(new URL(p1.url()).hash.startsWith("#/teach") && !p1.url().includes("code="), "a good sign-in returns to #/teach and the code leaves the address bar");
 
 // --- Classes: empty, then a wrong input, then create (AC-1.2)
+await p1.getByText("Loading your classes...").waitFor({ state: "hidden", timeout: 15000 });
 ok((await p1.getByText("You have no classes yet. Create one to get a join code for your students.").count()) === 1, "a new instructor sees the empty classes message");
 await shot(p1, "teach-1440-empty");
 await p1.getByRole("button", { name: "New class" }).click();
@@ -501,6 +503,46 @@ for (const width of [375, 768, 1440]) {
   await page.getByText("This assignment did not load. Try again.").waitFor({ timeout: 15000 });
   await shot(page, `teach-${width}-form-error`);
   await page.unroute("**/api/classes");
+  await context.close();
+}
+
+// --- The class page links each assignment to its results board, and fits a phone.
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  await page.goto(`${url}#/teach/class/${chemistryId}`);
+  const link = page.getByRole("link", { name: "See results for Atoms" });
+  await link.waitFor({ timeout: 15000 });
+  await page.setViewportSize({ width: 375, height: 900 });
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the class page with See results does not scroll sideways at 375 pixels");
+  await shot(page, "class-375-results-link");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shot(page, "class-1440-results-link");
+  await link.click();
+  await page.getByRole("heading", { name: "Atoms" }).waitFor({ timeout: 15000 });
+  ok(new URL(page.url()).hash === `#/teach/assignment/${atomsId}`, "See results opens the board for that assignment");
+  await context.close();
+}
+
+// --- Sign out, in this browser only: once with a good connection, once with the connection lost.
+for (const lost of [false, true]) {
+  const when = lost ? "with the connection lost" : "with a connection";
+  const { context, page } = await newPage(lost ? 375 : 1440);
+  await signIn(page);
+  await page.getByText("Loading your classes...").waitFor({ state: "hidden", timeout: 15000 });
+  const button = page.getByRole("button", { name: "Sign out" });
+  ok(await button.isVisible() && (!lost || (await button.boundingBox()).height >= 44), `${when}: Sign out shows${lost ? ", at least 44 pixels high on a phone" : ""}`);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${when}: the classes page does not scroll sideways`);
+  await shot(page, `classes-signed-in-${lost ? 375 : 1440}`);
+  if (lost) await page.route("**/auth/v1/logout*", cut);
+  await button.click();
+  await page.getByRole("heading", { name: "Sign in to Code Dojo" }).waitFor({ timeout: 15000 });
+  ok((await statusText(page)) === "You are signed out.", `${when}: signing out says so`);
+  ok((await page.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*auth-token$/.test(k)))).length === 0, `${when}: no session is left in the browser`);
+  await page.goto(`${url}#/teach/class/${chemistryId}`);
+  await page.waitForFunction(() => { const m = [...document.querySelectorAll("main")].find((e) => e.offsetParent); return m && m.innerText.trim() && !/Loading/.test(m.innerText); }, null, { timeout: 15000 });
+  const words = await page.locator("main:visible").innerText();
+  ok(!/Chemistry|Ivy Return|Atoms/.test(words) && /sign in/i.test(words), `${when}: a class address asks to sign in: ${words.replace(/\s+/g, " ").slice(0, 80)}`);
   await context.close();
 }
 

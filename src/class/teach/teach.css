@@ -26,3 +26,5 @@
   .teach td { border: 0; padding: .3rem .75rem }
   .teach td[data-label]::before { content: attr(data-label); display: block; font-weight: 700; font-size: .85rem; color: var(--soft) }
 }
+
+@media(max-width:760px){.toolbar .quiet{min-height:44px}}

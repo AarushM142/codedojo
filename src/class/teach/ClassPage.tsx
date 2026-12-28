@@ -18,7 +18,7 @@ const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "
 export default function ClassPage({ segments }: PageProps) {
   const id = segments[2] ?? "";
   const [detail, setDetail] = useState<ClassDetail | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "missing" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "missing" | "signin" | "failed">("loading");
   const [panel, setPanel] = useState<Panel>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,8 @@ export default function ClassPage({ segments }: PageProps) {
       setDetail(found);
       setState("ready");
     } catch (error) {
-      setState(error instanceof ApiFailure && error.code === "not_found" ? "missing" : "failed");
+      const code = error instanceof ApiFailure ? error.code : null;
+      setState(code === "not_found" ? "missing" : code === "sign_in" ? "signin" : "failed");
     }
   }
 
@@ -67,6 +68,7 @@ export default function ClassPage({ segments }: PageProps) {
 
   if (state === "loading") return <main className="instructor"><p role="status">Loading the class...</p></main>;
   if (state === "missing") return <main className="instructor"><h1>Class not found.</h1><p>It may belong to another account or may have been deleted.</p></main>;
+  if (state === "signin") return <main className="instructor"><h1>Sign in to Code Dojo to open this class</h1><p><a href="#/teach">Go to sign in</a></p></main>;
   if (state === "failed" || !detail) {
     return (
       <main className="instructor">
@@ -192,7 +194,7 @@ function AssignmentRow({ a }: { a: AssignmentInfo }) {
       <td data-label="Title">{a.title}{a.closed && <span className="tag">Closed</span>}</td>
       <td data-label="Language">{a.lang === "js" ? "JavaScript" : "Python"}</td>
       <td data-label="Closes">{dateOf(a.closesAt)}</td>
-      <td><a className="button" href={`#/teach/assignment/${a.id}/edit`}>Edit</a></td>
+      <td><a className="button" href={`#/teach/assignment/${a.id}`} aria-label={`See results for ${a.title}`}>See results</a> <a className="button" href={`#/teach/assignment/${a.id}/edit`}>Edit</a></td>
     </tr>
   );
 }

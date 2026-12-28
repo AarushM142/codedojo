@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiFailure } from "../client";
 import type { ClassInfo } from "../api";
 import { teacherCall } from "../session";
@@ -9,8 +9,8 @@ const NO_NAME = "Type a class name first.";
 
 interface Notice { tone: "alert" | "status"; text: string }
 
-/** `#/teach` when signed in: the instructor's classes, newest first. */
-export default function Classes() {
+/** `#/teach` when signed in: the instructor's classes, newest first. `account` ends the toolbar, `under` shows below it. */
+export default function Classes({ account, under }: { account?: ReactNode; under?: ReactNode }) {
   const [classes, setClasses] = useState<ClassInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -57,7 +57,9 @@ export default function Classes() {
       <h1>Your classes</h1>
       <div className="toolbar">
         <button type="button" className="primary" onClick={() => setAdding(!adding)} aria-expanded={adding}>New class</button>
+        {account}
       </div>
+      {under}
       {adding && (
         <form className="teach-form" onSubmit={create} noValidate>
           <label htmlFor="class-name">Class name</label>

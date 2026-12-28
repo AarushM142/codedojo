@@ -23,6 +23,15 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Signs out in this browser only. Other devices keep their sessions. The client forgets the session before it tells
+ * the server, so a lost connection still signs out here. It throws only if the session is still in this browser.
+ */
+export async function signOut(): Promise<void> {
+  const { error } = await (await supabase()).auth.signOut({ scope: "local" });
+  if (error && await accessToken()) throw error;
+}
+
 /** The instructor's access token, or null when nobody is signed in. */
 export async function accessToken(): Promise<string | null> {
   const { data } = await (await supabase()).auth.getSession();

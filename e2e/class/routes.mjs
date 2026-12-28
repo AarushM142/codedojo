@@ -11,7 +11,7 @@ const scripts = () => page.evaluate(() => performance.getEntriesByType("resource
 const routes = [
   ["#/teach", "Sign in to Code Dojo"],
   ["#/teach/enter/abc123", "Sign in to Code Dojo"],
-  ["#/teach/class/c1", "This class did not load."],
+  ["#/teach/class/c1", "Sign in to Code Dojo to open this class"],
   ["#/teach/class/c1/new", "New assignment"],
   ["#/teach/assignment/a1", "The board did not load."],
   ["#/teach/assignment/a1/edit", "Sign in to Code Dojo to open this assignment"],
