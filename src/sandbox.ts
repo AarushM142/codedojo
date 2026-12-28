@@ -1,5 +1,6 @@
 import source from "virtual:runner";
 import type { Job } from "./runner/entry";
+import { Refusal } from "./engine/contract";
 
 const CSS = `
 *{box-sizing:border-box}body{margin:0;padding:20px;font:16px/1.5 system-ui,sans-serif;color:#1b2540;background:#fff}
@@ -35,7 +36,7 @@ export function runJob<T>(job: Job, timeoutMs = 45000): Promise<T> {
       if (e.data?.type === "ready") frame.contentWindow!.postMessage({ key, job }, "*");
       if (e.data?.key !== key) return;
       if (e.data.type === "done") finish(() => resolve(e.data.result));
-      if (e.data.type === "failed") finish(() => reject(new Error(e.data.message)));
+      if (e.data.type === "failed") finish(() => reject(e.data.code ? new Refusal(e.data.code, e.data.message) : new Error(e.data.message)));
     };
     const timer = setTimeout(() => finish(() => reject(new Error("The run took too long and was stopped."))), timeoutMs);
     addEventListener("message", listen);
