@@ -55,7 +55,7 @@ export const items: LibraryItem[] = [
   return counts;
 }`,
     calls: ["digitKinds(0)", "digitKinds(7)", "digitKinds(248)", "digitKinds(1305)", "digitKinds(12)"],
-    lesson: "Remainder by ten reads the last digit, and dividing by ten removes it.",
+    lesson: "Remainder by ten reads the last digit, and dividing by ten and rounding down removes it.",
   },
   {
     id: "halve-or-triple",
@@ -63,7 +63,7 @@ export const items: LibraryItem[] = [
     topic: "numbers",
     level: 2,
     lang: "js",
-    about: "Follows a number until it reaches one, halving even values and tripling odd ones.",
+    about: "Follows a number until it reaches one, halving even values, and tripling odd ones and adding one.",
     code: `function journey(n) {
   const path = [n];
   while (n > 1) {
@@ -110,19 +110,14 @@ export const items: LibraryItem[] = [
     level: 3,
     lang: "js",
     about: "Finds the greatest common divisor of two positive numbers and counts the subtractions.",
-    code: `function divisor(a, b) {
-  let steps = 0;
-  while (a !== b) {
-    if (a > b) {
-      a = a - b;
-    } else {
-      b = b - a;
-    }
-    steps++;
+    code: `function divisor(a, b, steps = 0) {
+  if (a === b) return [a, steps];
+  if (a > b) {
+    return divisor(a - b, b, steps + 1);
   }
-  return [a, steps];
+  return divisor(a, b - a, steps + 1);
 }`,
     calls: ["divisor(6, 6)", "divisor(9, 6)", "divisor(4, 10)", "divisor(7, 1)", "divisor(15, 25)"],
-    lesson: "Only the larger number shrinks, so the two take turns until they meet.",
+    lesson: "Whichever number is larger at that moment is the one that shrinks, so one of them can shrink many times in a row.",
   },
 ];

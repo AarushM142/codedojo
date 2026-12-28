@@ -18,7 +18,7 @@ export const items: LibraryItem[] = [
   return "short name";
 }`,
     calls: ["describeName(\"README\")", "describeName(\".env\")", "describeName(\"page.jsonc\")", "describeName(\"holidays.jpg\")", "describeName(\"app.js\")"],
-    lesson: "Positions start at zero, so a length and a position are one apart.",
+    lesson: "Positions start at zero, so the position of the dot equals the number of characters before it.",
   },
   {
     id: "dotted-backwards",
@@ -43,7 +43,7 @@ export const items: LibraryItem[] = [
     topic: "strings",
     level: 2,
     lang: "js",
-    about: "Counts vowels and other letters and scores a vowel as two points.",
+    about: "Counts vowels and all other characters except spaces, and scores a vowel as two points.",
     code: `function scoreLetters(text) {
   const counts = { vowels: 0, others: 0 };
   for (const ch of text.toLowerCase()) {

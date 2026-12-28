@@ -19,12 +19,12 @@ export const items: LibraryItem[] = [
     lesson: "Check what is added inside the loop, once per item, and what is added only once after it.",
   },
   {
-    id: "lily-pad-days",
+    id: "lily-pad-hours",
     title: "Hours to cover the pond",
     topic: "loops",
     level: 1,
     lang: "js",
-    about: "Counts the hours a lily pad that doubles daily needs to cover a pond, leaving one unit free for the frog.",
+    about: "Counts the hours a lily pad that doubles daily needs to cover all of a pond, or all but one unit of it.",
     code: `function hoursToCover(size, pond) {
   const goal = pond - 1;
   let days = 0;

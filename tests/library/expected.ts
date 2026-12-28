@@ -2,7 +2,7 @@
 // Item id, then one result for each call, in the order of the calls.
 export const expected: Record<string, unknown[]> = {
   "packed-order-total": [5, 12, 16, 17, 113],
-  "lily-pad-days": [72, 0, 168, 24, 72],
+  "lily-pad-hours": [72, 0, 168, 24, 72],
   "every-second-total": [0, 7, 1, 10, 10],
   "rope-pieces": ["3 pieces, 1 left", "3 pieces, 0 left", "0 pieces, 2 left", "3 pieces, 4 left", "9 pieces, 0 left"],
   "times-table": [[3, 6, 9, 12], [5, 10], [7], [], [2, 4, 6, 8]],

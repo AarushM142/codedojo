@@ -91,6 +91,6 @@ export const items: LibraryItem[] = [
   return digitRoot(sum, rounds + 1);
 }`,
     calls: ["digitRoot(7)", "digitRoot(10)", "digitRoot(99)", "digitRoot(4567)", "digitRoot(38)"],
-    lesson: "Each recursive call starts its own loop on a smaller number.",
+    lesson: "Each call works on a smaller number than the one before, until a single digit is left.",
   },
 ];
