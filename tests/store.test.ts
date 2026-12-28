@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, unsaved, updateSession, verdict } from "../src/store";
+import { getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, overtaken, unsaved, updateSession, verdict } from "../src/store";
 import { ownRows } from "../src/proof";
 import type { Round } from "../src/types";
 
@@ -104,5 +104,23 @@ describe("storage that is full", () => {
     run();
     expect(unsaved()).toBe(false);
     expect(JSON.parse(localStorage[KEY]).sessions.saved.runs).toBe(3);
+  });
+});
+
+describe("a tab that could not save, while another tab did", () => {
+  it("does not write over the other tab's work once there is room again", () => {
+    run();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    run();
+    full.mockRestore();
+    expect(overtaken()).toBe(false);
+    const other = JSON.parse(localStorage[KEY]);
+    other.drafts.own = { code: "from the other tab", calls: "" };
+    localStorage[KEY] = JSON.stringify(other);
+    expect(overtaken()).toBe(true);
+    run(); run();
+    expect(localStorage[KEY]).toBe(JSON.stringify(other));
+    expect(unsaved()).toBe(true);
+    expect(sessionOf("saved").runs).toBe(4);
   });
 });

@@ -85,4 +85,20 @@ describe("storage that is full", () => {
     expect((await press()).sessions.saved.files["App.tsx"]).toBe("// only in memory");
     act(() => root.unmount());
   });
+  it("says so when another tab has saved since, and keeps both copies", async () => {
+    const { host, root, press } = draw(createElement(StorageNotice));
+    type("// saved");
+    const full = fill();
+    type("// only in memory");
+    full.mockRestore();
+    const other = JSON.parse(localStorage[KEY]);
+    other.drafts.own = { code: "from the other tab", calls: "" };
+    localStorage[KEY] = JSON.stringify(other);
+    act(() => { dispatchEvent(new StorageEvent("storage", { key: KEY })); });
+    expect(host.textContent).toContain("Another tab has saved");
+    type("// still typing");
+    expect(localStorage[KEY]).toBe(JSON.stringify(other));
+    expect((await press()).sessions.saved.files["App.tsx"]).toBe("// still typing");
+    act(() => root.unmount());
+  });
 });
