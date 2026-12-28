@@ -16,6 +16,8 @@ export interface EngineOptions {
   memoryMb?: number;
   /** Runs at once. Defaults to RUN_SLOTS, or 1. */
   slots?: number;
+  /** How long a health answer is kept, in milliseconds. Defaults to 10 seconds. */
+  healthCacheMs?: number;
 }
 
 function number(text: string | undefined, fallback: number, name: string): number {
@@ -40,13 +42,15 @@ export function createEngine(options: EngineOptions = {}): Engine {
   const slots = options.slots ?? number(env.RUN_SLOTS, 1, "RUN_SLOTS");
   const executor = createExecutor({ runner, deno: options.deno ?? denoBinary(), memoryMb });
   const queue = createQueue({ slots });
+  const healthCacheMs = options.healthCacheMs ?? HEALTH_CACHE_MS;
   const probe = async (): Promise<boolean> => {
     try {
       await queue.run(() => executor(HEALTH_PROBE), "instructor");
       lastHealth = { at: Date.now(), ok: true };
     } catch (error) {
-      // A full queue means the runner is busy, not broken: keep what was known before.
-      if (error instanceof Busy) return lastHealth?.ok ?? true;
+      // A full queue means the runner is busy, not broken: keep what was known before. With nothing known, say false:
+      // a check that was never answered is not evidence that the runner works.
+      if (error instanceof Busy) return lastHealth?.ok ?? false;
       lastHealth = { at: Date.now(), ok: false };
     }
     return lastHealth.ok;
@@ -59,13 +63,13 @@ export function createEngine(options: EngineOptions = {}): Engine {
     makeRound: (program: Program, asked: string[]): Promise<RoundResult> =>
       queue.run(() => makeRound(executor, program, asked), "student"),
     healthy: () => {
-      if (lastHealth && Date.now() - lastHealth.at < HEALTH_CACHE_MS) return Promise.resolve(lastHealth.ok);
+      if (lastHealth && Date.now() - lastHealth.at < healthCacheMs) return Promise.resolve(lastHealth.ok);
       // One check at a time, however many ask. It waits in the queue like any run, so it never adds a runner.
       checking ??= probe().finally(() => { checking = undefined; });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<"late">((resolve) => { timer = setTimeout(() => resolve("late"), HEALTH_WAIT_MS); });
       return Promise.race([checking, late]).finally(() => clearTimeout(timer)).then((answer) =>
-        answer === "late" ? (lastHealth?.ok ?? true) : answer);
+        answer === "late" ? (lastHealth?.ok ?? false) : answer);
     },
   };
 }

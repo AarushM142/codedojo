@@ -181,7 +181,8 @@ const EditShape = z.object({
   after: z.string().max(1000),
   why: z.string().max(500),
 });
-const PreparedShape = z.object({ signature: z.string().max(500), edits: z.array(EditShape).max(10000) });
+// The signature lists every token of the code: at most about 15 characters per source character, so this bound is generous.
+const PreparedShape = z.object({ signature: z.string().max(LIMITS.code * 20), edits: z.array(EditShape).max(10000) });
 const OutcomeShape = z.object({
   text: z.string().max(1000),
   steps: z.number().int().min(0).max(LIMITS.steps + 1),

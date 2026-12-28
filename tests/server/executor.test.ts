@@ -1,13 +1,13 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildRunner, buildServer } from "../../server/build.mjs";
 import { createEngine } from "../../server/engine";
 import { createExecutor, denoBinary, runners, spawnLimited } from "../../server/executor";
-import { Refusal } from "../../src/engine/contract";
+import { LIMITS, Refusal } from "../../src/engine/contract";
 
 const SECRET = `SECRET-${Math.random().toString(36).slice(2)}`;
 const work = mkdtempSync(join(tmpdir(), "a5-"));
@@ -187,14 +187,46 @@ describe("the health check", () => {
     expect(runners.peak).toBeLessThanOrEqual(2);
   });
 
-  it("with the queue full of students, the check still says healthy, and runners stay within RUN_SLOTS", async () => {
+  // The JS pack runs one program per sample: code.ts with its example calls. The other samples are web projects, which are not JS programs.
+  describe("every sample program is accepted by the real executor", () => {
+    const folder = fileURLToPath(new URL("../../samples/", import.meta.url));
+    const programs = readdirSync(folder).flatMap((name) => {
+      const proof = JSON.parse(readFileSync(join(folder, name), "utf8")) as { files: Record<string, string>; calls: string[] };
+      return proof.files["code.ts"] === undefined ? [] : [{ name, code: proof.files["code.ts"], calls: proof.calls }];
+    });
+    it("has the two JS samples", () => {
+      expect(programs.map((program) => program.name)).toEqual(["sample-student-g.json", "sample-student-h.json"]);
+    });
+    it.each(programs)("prepares $name, with a signature inside the bound", async ({ code, calls }) => {
+      const executor = createExecutor({ runner, deno: denoBinary(), memoryMb: 400 });
+      const prepared = await executor({ op: "prepare", lang: "js", code, calls });
+      expect(prepared.signature.length).toBeLessThanOrEqual(LIMITS.code * 20);
+    }, 60000);
+    it.each(programs)("runs a full round of $name without a refusal", async ({ code, calls }) => {
+      const engine = createEngine({ runner, deno: denoBinary(), memoryMb: 400, slots: 1 });
+      const round = await engine.makeRound({ lang: "js", code, calls }, []);
+      expect(round).toBeDefined();
+    }, 120000);
+  });
+
+  it("with an earlier good answer and the queue full of students, the check still says healthy, and runners stay within RUN_SLOTS", async () => {
     runners.peak = 0;
-    const engine = engineWith(1);
+    const engine = createEngine({ runner, deno: denoBinary(), memoryMb: 400, slots: 1, healthCacheMs: 0 });
+    expect(await engine.healthy()).toBe(true);
     const rounds = Array.from({ length: 65 }, () => engine.makeRound(sign, []).then(() => "ok", () => "refused"));
     const started = Date.now();
     expect(await engine.healthy()).toBe(true);
     expect(Date.now() - started).toBeLessThan(5000);
     await Promise.all(rounds);
     expect(runners.peak).toBeLessThanOrEqual(1);
+  }, 120000);
+
+  it("with the runner file missing and the queue full, the check says unhealthy, not healthy", async () => {
+    const engine = createEngine({ runner: join(work, "no-such-runner.js"), deno: denoBinary(), memoryMb: 400, slots: 1, healthCacheMs: 0 });
+    // Queued synchronously: the queue is full before the check asks for its place.
+    const rounds = Array.from({ length: 65 }, () => engine.makeRound(sign, []).then(() => "ok", () => "refused"));
+    expect(await engine.healthy()).toBe(false);
+    await Promise.all(rounds);
+    expect(await engine.healthy()).toBe(false);
   }, 120000);
 });
