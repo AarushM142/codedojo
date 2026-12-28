@@ -3,7 +3,7 @@
 import { fileURLToPath } from "node:url";
 import { explore, makeRound } from "../src/engine/core";
 import type { RoundResult, Program } from "../src/engine/contract";
-import type { Engine } from "./deps";
+import { Busy, type Engine } from "./deps";
 import { createExecutor, denoBinary } from "./executor";
 import { createQueue } from "./queue";
 
@@ -25,6 +25,11 @@ function number(text: string | undefined, fallback: number, name: string): numbe
   return value;
 }
 
+const HEALTH_CACHE_MS = 10_000;
+/** How long a health check waits for a place before the last known answer is given. */
+const HEALTH_WAIT_MS = 2_000;
+const HEALTH_PROBE = { op: "prepare" as const, lang: "js" as const, code: "function add(a, b) { return a + b; }", calls: ["add(1, 2)", "add(2, 3)"] };
+
 export function createEngine(options: EngineOptions = {}): Engine {
   const env = process.env;
   if (env.NODE_ENV === "production" && process.platform !== "linux") {
@@ -35,23 +40,32 @@ export function createEngine(options: EngineOptions = {}): Engine {
   const slots = options.slots ?? number(env.RUN_SLOTS, 1, "RUN_SLOTS");
   const executor = createExecutor({ runner, deno: options.deno ?? denoBinary(), memoryMb });
   const queue = createQueue({ slots });
+  const probe = async (): Promise<boolean> => {
+    try {
+      await queue.run(() => executor(HEALTH_PROBE), "instructor");
+      lastHealth = { at: Date.now(), ok: true };
+    } catch (error) {
+      // A full queue means the runner is busy, not broken: keep what was known before.
+      if (error instanceof Busy) return lastHealth?.ok ?? true;
+      lastHealth = { at: Date.now(), ok: false };
+    }
+    return lastHealth.ok;
+  };
   let lastHealth: { at: number; ok: boolean } | undefined;
+  let checking: Promise<boolean> | undefined;
 
   return {
     explore: (program: Program, who) => queue.run(() => explore(executor, program), who),
     makeRound: (program: Program, asked: string[]): Promise<RoundResult> =>
       queue.run(() => makeRound(executor, program, asked), "student"),
-    healthy: async () => {
-      if (lastHealth && Date.now() - lastHealth.at < 30_000) return lastHealth.ok;
-      let ok = false;
-      try {
-        await executor({ op: "prepare", lang: "js", code: "function add(a, b) { return a + b; }", calls: ["add(1, 2)", "add(2, 3)"] });
-        ok = true;
-      } catch {
-        ok = false;
-      }
-      lastHealth = { at: Date.now(), ok };
-      return ok;
+    healthy: () => {
+      if (lastHealth && Date.now() - lastHealth.at < HEALTH_CACHE_MS) return Promise.resolve(lastHealth.ok);
+      // One check at a time, however many ask. It waits in the queue like any run, so it never adds a runner.
+      checking ??= probe().finally(() => { checking = undefined; });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<"late">((resolve) => { timer = setTimeout(() => resolve("late"), HEALTH_WAIT_MS); });
+      return Promise.race([checking, late]).finally(() => clearTimeout(timer)).then((answer) =>
+        answer === "late" ? (lastHealth?.ok ?? true) : answer);
     },
   };
 }

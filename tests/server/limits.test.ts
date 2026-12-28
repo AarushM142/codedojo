@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -75,3 +76,106 @@ describe.skipIf(!linux)("memory, output and time limits on Linux", () => {
     expect(b.stop).toBe("time");
   }, 30000);
 });
+
+/**
+ * What a run may leave in its folder: the 4 MB file cap, plus Deno's own V8 code cache (about 2 MB) on a normal run.
+ * A 40 MB write through caches would be far more, so this bound is what proves the write was stopped.
+ */
+const DISK_BOUND = 8 * 1024 * 1024;
+
+/** Linux process state from /proc: true while the process runs (a zombie has ended). */
+function alive(pid: number): boolean {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return !/\) Z /.test(stat);
+  } catch {
+    return false;
+  }
+}
+
+/** Every process below a process, from /proc (children, grandchildren and so on). */
+function descendantsOf(pid: number): number[] {
+  const all = readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(Number);
+  const parentOf = (candidate: number) => {
+    try {
+      const stat = readFileSync(`/proc/${candidate}/stat`, "utf8");
+      return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+    } catch {
+      return -1;
+    }
+  };
+  const found: number[] = [];
+  let frontier = [pid];
+  while (frontier.length) {
+    const next = all.filter((candidate) => frontier.includes(parentOf(candidate)) && !found.includes(candidate));
+    found.push(...next);
+    frontier = next;
+  }
+  return found;
+}
+
+/** True for a student run: the Deno process that the executor started. */
+function isStudentRun(pid: number): boolean {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("--cached-only");
+  } catch {
+    return false;
+  }
+}
+
+describe.skipIf(!linux)("the kernel and disk limits on Linux", () => {
+  it("a student loop ends on its own after the server is killed (the CPU limit)", async () => {
+    const loop = join(work, "loop-forever.js");
+    writeFileSync(loop, "while (true) {}");
+    const parent = join(work, "parent.ts");
+    writeFileSync(parent, `import { spawnLimited, denoBinary } from ${JSON.stringify(join(process.cwd(), "server/executor.ts"))};
+spawnLimited(${JSON.stringify(loop)}, "", { timeMs: 600000, memoryMb: 400, denoPath: denoBinary() });
+console.log("started");
+setInterval(() => {}, 1000);
+`);
+    const server = spawn(process.execPath, ["--import", "tsx", parent], { cwd: process.cwd(), stdio: ["ignore", "pipe", "ignore"] });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.stdout.on("data", (chunk: Buffer) => { if (chunk.toString().includes("started")) resolve(); });
+        server.on("exit", () => reject(new Error("the test server exited early")));
+      });
+      const students = await waitFor(() => {
+        const found = descendantsOf(server.pid as number).filter(isStudentRun);
+        return found.length ? found : undefined;
+      }, 5000);
+      expect(students.some(alive)).toBe(true);
+      server.kill("SIGKILL");
+      await waitFor(() => (students.some(alive) ? undefined : true), 20000);
+      expect(students.some(alive)).toBe(false);
+    } finally {
+      server.kill("SIGKILL");
+    }
+  }, 60000);
+
+  it("a raw script cannot leave more than the file cap on disk through caches", async () => {
+    const script = join(work, "disk.js");
+    writeFileSync(script, `try { const c = await caches.open("big"); await c.put("http://x.test/1", new Response("x".repeat(40 * 1024 * 1024))); console.log("ALLOWED"); } catch (e) { console.log("blocked", e.name); }`);
+    const done = await spawnLimited(script, "", { timeMs: 8000, memoryMb: 400, denoPath: denoBinary() });
+    expect(done.diskBytes).toBeLessThanOrEqual(DISK_BOUND);
+    expect(done.stdout).not.toContain("ALLOWED");
+  }, 30000);
+
+  it("a student round through the runner leaves only Deno's own cache on disk, and a caches write stays bounded", async () => {
+    const request = (code: string) => `${JSON.stringify({ key: "k", request: { op: "run", lang: "js", programs: [code], calls: ["probe(1)", "probe(2)"] } })}\n`;
+    const normal = await spawnLimited(runner, request("function probe(x) { return x + 1; }"), { timeMs: 8000, memoryMb: 400, denoPath: denoBinary(), trusted: true });
+    expect(normal.diskBytes).toBeLessThanOrEqual(DISK_BOUND);
+    const writing = await spawnLimited(runner, request(`function probe(x) { const c = caches; return c; }`), { timeMs: 8000, memoryMb: 400, denoPath: denoBinary(), trusted: true });
+    expect(writing.diskBytes).toBeLessThanOrEqual(DISK_BOUND);
+  }, 30000);
+});
+
+/** Polls until `check` gives a value. */
+async function waitFor<T>(check: () => T | undefined, ms: number): Promise<T> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const value = check();
+    if (value !== undefined) return value;
+    if (Date.now() > until) throw new Error("timed out waiting");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}

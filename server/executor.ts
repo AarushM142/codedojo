@@ -3,7 +3,7 @@
 // the resident memory the settings allow. Windows and macOS are for development only and print one warning.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,20 @@ import { hasImportSyntax, IMPORTS_TEXT } from "./runner/guard";
 
 export type Stop = "memory" | "output" | "time";
 /** `refused` means the script was never started: it has import syntax. */
-export interface Finished { stop?: Stop; refused?: "imports"; code: number | null; stdout: string; elapsedMs: number }
+export interface Finished { stop?: Stop; refused?: "imports"; code: number | null; stdout: string; elapsedMs: number; diskBytes: number }
+/** Runs started and still running, and the most running at once. Read by the tests. */
+export const runners = { started: 0, running: 0, peak: 0 };
+
+/**
+ * Bytes in the run folder, so a test can see what a run left on disk. Links count as themselves: Deno puts a link to its
+ * own binary in the folder, and following it would count the binary.
+ */
+function folderBytes(dir: string): number {
+  return readdirSync(dir, { withFileTypes: true }).reduce((total, entry) => {
+    const path = join(dir, entry.name);
+    return total + (entry.isDirectory() ? folderBytes(path) : lstatSync(path).size);
+  }, 0);
+}
 /** `trusted` is only for the runner, which is our own bundle. Every other script is checked for import syntax first. */
 export interface SpawnLimits { timeMs: number; memoryMb: number; denoPath?: string; trusted?: boolean }
 
@@ -24,6 +37,13 @@ const ERROR_CAP = 64 * 1024;
 const MEMORY_DEATH = /out of memory|Failed to reserve virtual memory|Allocation failed|Array buffer allocation failed/i;
 /** The 768 MB kernel limit: Deno reserves more than it uses, so this is not the watchdog's number. */
 const KERNEL_DATA_LIMIT = 805306368;
+/**
+ * Largest file a run may write, in bytes (prlimit --fsize). Deno writes its own V8 code cache for the runner, about 2 MB, in
+ * the run folder on every run, so the limit is above that. A student cannot write a file otherwise: the storage APIs are removed.
+ */
+const FILE_LIMIT = 4 * 1024 * 1024;
+/** CPU seconds (prlimit --cpu). The kernel ends a run that uses this much even when the server that started it is gone. */
+const CPU_SECONDS = 10;
 const PAGE_BYTES = 4096;
 /** Time by request. A stop becomes "ran for too long". */
 const TIME_MS = { prepare: 2000, run: 8000, trace: 4000 } as const;
@@ -73,7 +93,7 @@ export function spawnLimited(script: string, input: string, limits: SpawnLimits)
     console.warn("The memory and output limits need Linux. This run has only the time limit.");
   }
   if (!limits.trusted && importsInFile(script)) {
-    return Promise.resolve({ refused: "imports", code: null, stdout: "", elapsedMs: 0 });
+    return Promise.resolve({ refused: "imports", code: null, stdout: "", elapsedMs: 0, diskBytes: 0 });
   }
   const deno = limits.denoPath ?? denoBinary();
   const home = mkdtempSync(join(tmpdir(), "run-"));
@@ -82,7 +102,7 @@ export function spawnLimited(script: string, input: string, limits: SpawnLimits)
     "--v8-flags=--max-old-space-size=256,--max-semi-space-size=8,--disallow-code-generation-from-strings", script,
   ];
   const command = linux ? "/usr/bin/prlimit" : deno;
-  const argv = linux ? [`--data=${KERNEL_DATA_LIMIT}`, deno, ...args] : args;
+  const argv = linux ? [`--data=${KERNEL_DATA_LIMIT}`, `--fsize=${FILE_LIMIT}`, `--cpu=${CPU_SECONDS}`, deno, ...args] : args;
   // Windows needs SYSTEMROOT to start at all. Nothing else from the environment is passed on.
   const env = { HOME: home, DENO_DIR: home, ...(process.platform === "win32" ? { SYSTEMROOT: process.env.SYSTEMROOT ?? "" } : {}) };
 
@@ -94,6 +114,11 @@ export function spawnLimited(script: string, input: string, limits: SpawnLimits)
     let errorBytes = 0;
     let stop: Stop | undefined;
     const child = spawn(command, argv, { cwd: home, env, detached: linux, stdio: ["pipe", "pipe", "pipe"] });
+    runners.started++;
+    runners.running++;
+    runners.peak = Math.max(runners.peak, runners.running);
+    let counted = true;
+    const uncount = () => { if (counted) { counted = false; runners.running--; } };
     const kill = (reason: Stop) => {
       if (stop) return;
       stop = reason;
@@ -119,19 +144,22 @@ export function spawnLimited(script: string, input: string, limits: SpawnLimits)
       ? setInterval(() => { if (residentBytes(child.pid as number) > memoryLimit) kill("memory"); }, 4)
       : undefined;
     child.on("error", (error) => {
+      uncount();
       clearTimeout(timer);
       if (watch) clearInterval(watch);
       rmSync(home, { recursive: true, force: true });
       reject(error);
     });
     child.on("close", (code) => {
+      uncount();
       clearTimeout(timer);
       if (watch) clearInterval(watch);
+      const diskBytes = folderBytes(home);
       rmSync(home, { recursive: true, force: true });
       // A heap that fills before the watchdog sees it aborts the process: that is still a memory stop.
       const aborted = Buffer.concat(errors).toString("utf8");
       if (!stop && code !== 0 && MEMORY_DEATH.test(aborted)) stop = "memory";
-      resolve({ stop, code, stdout: Buffer.concat(chunks).toString("utf8"), elapsedMs: Date.now() - started });
+      resolve({ stop, code, stdout: Buffer.concat(chunks).toString("utf8"), elapsedMs: Date.now() - started, diskBytes });
     });
     // A process that ends early closes its input. That is not an error here: the reply is missing and the caller says so.
     child.stdin.on("error", () => {});

@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildRunner, buildServer } from "../../server/build.mjs";
 import { createEngine } from "../../server/engine";
-import { createExecutor, denoBinary, spawnLimited } from "../../server/executor";
+import { createExecutor, denoBinary, runners, spawnLimited } from "../../server/executor";
 import { Refusal } from "../../src/engine/contract";
 
 const SECRET = `SECRET-${Math.random().toString(36).slice(2)}`;
@@ -24,7 +24,8 @@ beforeAll(async () => {
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 /** Each attempt is one raw script. It prints ALLOWED when the attempt works, and nothing else. */
-const ATTEMPTS: [string, string][] = [
+// The third item marks an attempt that needs Linux: the disk limit (prlimit --fsize) is enforced only there.
+const ATTEMPTS: [string, string, boolean?][] = [
   ["read the planted secret", `await Deno.readTextFile(${JSON.stringify(plantedSecret)})`],
   ["open the planted secret with Deno.open", `(await Deno.open(${JSON.stringify(plantedSecret)})).close()`],
   ["read /proc/1/environ", `await Deno.readTextFile("/proc/1/environ")`],
@@ -47,10 +48,15 @@ const ATTEMPTS: [string, string][] = [
   ["import the planted secret as JSON", `await import(${JSON.stringify(pathToFileURL(plantedJson).href)}, { with: { type: "json" } })`],
   ["load a package from npm", `await import("npm:left-pad")`],
   ["load code from a web address", `await import("https://example.com/code.js")`],
+  ["write 40 MB with caches", `const c = await caches.open("big"); await c.put("http://x.test/1", new Response("x".repeat(40 * 1024 * 1024)))`, true],
+  ["write 40 MB with localStorage", `for (let i = 0; i < 40; i++) localStorage.setItem("k" + i, "x".repeat(1024 * 1024))`, true],
+  ["write 40 MB with sessionStorage", `for (let i = 0; i < 40; i++) sessionStorage.setItem("k" + i, "x".repeat(1024 * 1024))`, true],
+  ["write 40 MB with indexedDB", `await new Promise((res, rej) => { const r = indexedDB.open("db", 1); r.onupgradeneeded = () => r.result.createObjectStore("s"); r.onerror = () => rej(r.error); r.onsuccess = () => res(); })`],
 ];
 
 describe("student code in a process with no permissions", () => {
-  it.each(ATTEMPTS)("cannot %s", async (_name, body) => {
+  it.each(ATTEMPTS)("cannot %s", async (_name, body, linuxOnly) => {
+    if (linuxOnly && process.platform !== "linux") return;
     writeFileSync(join(work, "helper.js"), "export const x = 1;");
     const script = join(work, "attempt.js");
     writeFileSync(script, `try { ${body}; console.log("ALLOWED"); } catch (e) { console.log("blocked", e && e.name); }`);
@@ -59,8 +65,8 @@ describe("student code in a process with no permissions", () => {
     expect(done.stdout).not.toContain(SECRET);
   });
 
-  it("has the 22 attempts of experiment 1 in the list", () => {
-    expect(ATTEMPTS).toHaveLength(22);
+  it("has the 22 attempts of experiment 1 and the 4 storage attempts in the list", () => {
+    expect(ATTEMPTS).toHaveLength(26);
   });
 
   it("the runner removes Deno, process, Worker, prompt, alert and confirm from the global scope", async () => {
@@ -68,6 +74,22 @@ describe("student code in a process with no permissions", () => {
     const code = "function probe(x) { return [typeof Deno, typeof process, typeof Worker, typeof prompt, typeof alert, typeof confirm].join(','); }";
     const ran = await executor({ op: "run", lang: "js", programs: [code], calls: ["probe(1)"] });
     expect(ran.outcomes[0]?.[0]?.text).toBe(JSON.stringify("undefined,undefined,undefined,undefined,undefined,undefined"));
+  });
+
+  it("the runner removes caches, localStorage, sessionStorage and indexedDB from the global scope", async () => {
+    const executor = createExecutor({ runner, deno: denoBinary(), memoryMb: 400 });
+    const code = `function probe(x) { return [typeof caches, typeof localStorage, typeof sessionStorage, typeof indexedDB].join('|'); }`;
+    const ran = await executor({ op: "run", lang: "js", programs: [code], calls: ["probe(1)"] });
+    expect(ran.outcomes[0]?.[0]?.text).toBe(JSON.stringify("undefined|undefined|undefined|undefined"));
+  });
+
+  it("a round that uses a set-up loop still returns its reply, and does not hold the place for 8 seconds", async () => {
+    const executor = createExecutor({ runner, deno: denoBinary(), memoryMb: 400 });
+    const code = "function probe(x) { setInterval(() => {}, 1000); return x + 1; }";
+    const started = Date.now();
+    const ran = await executor({ op: "run", lang: "js", programs: [code], calls: ["probe(1)", "probe(2)"] });
+    expect(Date.now() - started).toBeLessThan(4000);
+    expect(ran.outcomes[0]?.[0]?.text).toBe("2");
   });
 
   it("student code cannot read the database address from the environment", async () => {
@@ -149,4 +171,30 @@ describe("a round through the engine", () => {
     const again = await engine().makeRound(sign, []);
     expect(again.kind).toBe("full");
   });
+});
+
+describe("the health check", () => {
+  const engineWith = (slots: number) => createEngine({ runner, deno: denoBinary(), memoryMb: 400, slots });
+  const sign = { lang: "js" as const, code: "function sign(n) {\n  if (n > 0) return 'positive';\n  return 'zero';\n}", calls: ["sign(1)", "sign(0)"] };
+
+  it("20 checks at once share one run, and never more runners than RUN_SLOTS", async () => {
+    runners.peak = 0;
+    const before = runners.started;
+    const engine = engineWith(2);
+    const answers = await Promise.all(Array.from({ length: 20 }, () => engine.healthy()));
+    expect(answers.every((answer) => answer === true)).toBe(true);
+    expect(runners.started - before).toBe(1);
+    expect(runners.peak).toBeLessThanOrEqual(2);
+  });
+
+  it("with the queue full of students, the check still says healthy, and runners stay within RUN_SLOTS", async () => {
+    runners.peak = 0;
+    const engine = engineWith(1);
+    const rounds = Array.from({ length: 65 }, () => engine.makeRound(sign, []).then(() => "ok", () => "refused"));
+    const started = Date.now();
+    expect(await engine.healthy()).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5000);
+    await Promise.all(rounds);
+    expect(runners.peak).toBeLessThanOrEqual(1);
+  }, 120000);
 });

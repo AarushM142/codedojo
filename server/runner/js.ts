@@ -7,6 +7,7 @@ import { guardedFunction, IMPORTS_TEXT, programImports } from "./guard";
 interface DenoHost {
   stdin: { readable: ReadableStream<Uint8Array> };
   stdout: { write(bytes: Uint8Array): Promise<number> };
+  exit(code?: number): never;
 }
 
 const host = (globalThis as unknown as { Deno: DenoHost }).Deno;
@@ -20,7 +21,10 @@ const writeStdout = host.stdout.write.bind(host.stdout);
 Object.defineProperty(globalThis, "Function", { value: guardedFunction, writable: false, configurable: false });
 
 // Student code runs in this same process, so the things it could use to reach the outside are removed first.
-for (const name of ["Deno", "process", "Worker", "prompt", "alert", "confirm"]) Reflect.deleteProperty(globalThis, name);
+// Storage that writes to disk (caches, localStorage, sessionStorage, indexedDB) is removed too.
+for (const name of ["Deno", "process", "Worker", "prompt", "alert", "confirm", "caches", "localStorage", "sessionStorage", "indexedDB"]) {
+  Reflect.deleteProperty(globalThis, name);
+}
 for (const name of Object.keys(console)) (console as unknown as Record<string, unknown>)[name] = () => {};
 
 /** Every program and every call of the request, as the student wrote them. */
@@ -56,3 +60,5 @@ try {
     : { ok: false, code: "stopped", message: "This code was stopped before it could be checked." };
 }
 await writeStdout(encode.encode(`${key} ${stringify(reply)}\n`));
+// A program may have set a timer. The reply is out, so the process ends now rather than when the timers stop.
+host.exit(0);
