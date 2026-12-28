@@ -2,18 +2,33 @@ import { Fragment, useState } from "react";
 import { actionOf, byUrgency, MAX_BYTES, needsTalk, ownRows, parseProof, recheck, sampleProofs, sampleRows, saveFile, type Row } from "../proof";
 import { BIG_PASTE, markerText, score, setState, useStore, VERDICTS } from "../store";
 import type { Answered } from "../types";
+import { csvText } from "../csv";
 import { Viva } from "./Viva";
+import type { Sheet } from "./contract";
 
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const cell = (v: unknown) => { const s = String(v); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
 const rounds = (r: Row) => (r.first ? `${r.facts.first} of 3` : "Not finished");
 const SOURCE = { browser: "Done in this browser", sample: "Made-up sample", checked: "Re-checked here", mismatch: "Does not match" };
+
+/** One printed page for a student: the questions they missed in their first finished round. */
+function sheetOf(r: Row): Sheet {
+  const first = r.first;
+  return {
+    key: r.id, name: r.proof.name || "No name given", tag: r.proof.sample ? "Sample" : undefined,
+    work: r.proof.title, label: r.verdict.label, action: actionOf(r), notes: [...r.facts.signals, ...r.problems],
+    score: first ? `First round: ${first.answers.filter((a) => a.right).length} of ${first.answers.length} right` : "",
+    missed: (first?.answers ?? []).flatMap((a, i) => a.right ? [] : [{
+      n: i + 1, prompt: a.prompt, file: a.file, snippet: a.snippet,
+      said: a.timedOut ? "Ran out of time" : a.said.join("; "), happened: a.correct.join("; "),
+    }]),
+  };
+}
 
 function csv(rows: Row[]) {
   const head = ["Student", "Verdict", "Do next", "Work", "First round", "Latest round", "Check", "AI signals", "Problems", "Minutes", "Check runs", "Hints", "Largest outside paste", "Lines changed", "Rounds left early"];
   const body = rows.map((r) => [r.proof.name, r.verdict.label, actionOf(r), r.proof.title, rounds(r), r.latest ? `${score({ ...r.latest, ids: [] })} of 3 on round ${r.latest.n}` : "", SOURCE[r.source],
     r.facts.signals.join("; ") || "No AI signal recorded", r.problems.join("; "), r.proof.minutes.toFixed(1), r.proof.runs, r.proof.hints, r.proof.paste, r.lines, r.proof.left]);
-  saveFile("code-dojo-class.csv", "\ufeff" + [head, ...body].map((r) => r.map(cell).join(",")).join("\r\n"), "text/csv");
+  saveFile("code-dojo-class.csv", csvText([head, ...body]), "text/csv");
 }
 
 // Kept while the page is open, never stored: it is other people's work.
@@ -60,7 +75,7 @@ export function Instructor() {
     setProgress(null);
   }
 
-  if (sheets) return <Viva rows={rows.filter((r) => sheets.includes(r.id))} back={() => setSheets(null)} />;
+  if (sheets) return <Viva sheets={rows.filter((r) => sheets.includes(r.id)).map(sheetOf)} back={() => setSheets(null)} />;
 
   return (
     <main className="instructor">
