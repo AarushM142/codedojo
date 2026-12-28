@@ -155,8 +155,10 @@ export const isOwnText = (text: string, copied: string[], files: FileMap) => {
 export const noteCopy = (id: string, text: string) =>
   updateSession(id, (s) => ({ copied: [...s.copied, text.slice(0, 20000)].slice(-5) }));
 export function notePaste(id: string, pasted: string, file: string) {
-  const s = sessionOf(id), text = stripTrap(pasted), chars = flat(text).length;
+  const s = sessionOf(id), text = stripTrap(pasted);
+  // Own text is judged without the hidden line. An outside paste is measured as it arrived, hidden line included.
   const outside = !isOwnText(text, s.copied, { ...originals(id), ...Object.fromEntries(Object.entries(s.files).map(([n, t]) => [`now ${n}`, t])) });
+  const chars = flat(outside ? pasted : text).length;
   updateSession(id, (x) => ({ pastes: [...x.pastes, { at: Date.now(), chars, file, outside }].slice(-100) }),
     outside ? `Pasted ${chars} characters from outside the editor into ${file}` : `Moved ${chars} characters inside the editor`);
 }

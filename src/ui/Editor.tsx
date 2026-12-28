@@ -68,8 +68,8 @@ export function Editor(props: Props) {
               return true;
             },
             cut(_, v) { latest.current.onCopy?.(selected(v)); return false; },
-            paste(e) { if (!latest.current.readOnly) latest.current.onPaste?.(clean(e.clipboardData?.getData("text/plain") ?? "")); return false; },
-            drop(e) { if (!latest.current.readOnly) latest.current.onPaste?.(clean(e.dataTransfer?.getData("text/plain") ?? "")); return false; },
+            paste(e) { if (!latest.current.readOnly) latest.current.onPaste?.(e.clipboardData?.getData("text/plain") ?? ""); return false; },
+            drop(e) { if (!latest.current.readOnly) latest.current.onPaste?.(e.dataTransfer?.getData("text/plain") ?? ""); return false; },
           }),
         ],
       }),

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, stripTrap, trapCode, updateSession, verdict } from "../src/store";
+import { BIG_PASTE, getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, stripTrap, trapCode, updateSession, verdict } from "../src/store";
 import { ownRows } from "../src/proof";
 import type { Round } from "../src/types";
 
@@ -108,6 +108,16 @@ describe("the hidden trap in copied code", () => {
     expect(stripTrap(edited)).toBe(edited);
     const mine = `function a() {\n  // ${token} note\n}`;
     expect(stripTrap(mine)).toBe(mine);
+  });
+  it("an outside paste that holds the trap is measured with the trap in it", () => {
+    const body = "function outsideCode() {\n" + "  const value = compute(item, index);\n".repeat(4) + "}";
+    const raw = trapCode(body, token);
+    expect(stripTrap(raw).length).toBeLessThan(BIG_PASTE);
+    expect(raw.length).toBeGreaterThanOrEqual(BIG_PASTE);
+    notePaste("saved", raw, "App.tsx");
+    const last = sessionOf("saved").pastes.at(-1)!;
+    expect(last.outside).toBe(true);
+    expect(last.chars).toBe(raw.length);
   });
   it("a paste that still holds the trap counts as your own text", () => {
     const original = "export default function App() {\n  return null;\n}";
