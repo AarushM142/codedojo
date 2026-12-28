@@ -166,7 +166,7 @@ export function Instructor() {
 
         <h2>Hidden sentence</h2>
         <label><input type="checkbox" checked={state.marker} onChange={(e) => setState({ marker: e.target.checked })} /> Put a hidden sentence in the practice task text</label>
-        <p className="fine">For example: “{markerText("safe_q7k2_")}” The name is different for every student. Some AI tools follow it and some ignore it, and a careful student will spot it. Students are told it is there. Screen readers skip it.</p>
+        <p className="fine">For example: “{markerText("safe_q7k2_")}” The name is different for every student. Some AI tools follow it and some ignore it, and a careful student will spot it. Code copied from App.tsx also carries a hidden comment line with the same request, and a paste back into the editor removes it. Students are told it is there. Screen readers skip it.</p>
       </section>
     </main>
   );

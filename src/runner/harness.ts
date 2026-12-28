@@ -46,6 +46,19 @@ export function loader(compiled: Compiled, latency: number) {
   };
 }
 
+// The same choice React makes for when to draw, so whatever React has queued runs first.
+const turn = () => new Promise<void>((r) => {
+  if (typeof setImmediate === "function") return void setImmediate(r);
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); r(); };
+  port2.postMessage(null);
+});
+/**
+ * Lets the app's time pass, then lets React draw. A stalled computer finds the app's timer and ours due together
+ * and runs both before React draws, so without that last turn a check reads the old screen and fails working code.
+ */
+const pass = async (ms: number) => { await sleep(ms); await turn(); };
+
 export interface Ctx {
   load(file: string): any;
   /** Reads an export and explains clearly when it is missing. */
@@ -126,13 +139,14 @@ async function withCtx<T>(compiled: Compiled, body: (ctx: Ctx) => Promise<T>): P
       guard();
     },
     async waitFor(check, message, ms = 250) {
-      const end = Date.now() + ms;
-      while (!check()) {
-        if (Date.now() > end) throw new Error(message);
-        await sleep(4);
+      // Never judged by the clock: a slow computer must give the same result as a fast one.
+      for (const step of [TEST_LATENCY, ms]) {
+        if (check()) return;
+        await pass(step);
       }
+      assert(check(), message);
     },
-    settle: () => sleep(TEST_LATENCY * 2.5),
+    settle: () => pass(TEST_LATENCY * 2.5),
   };
   try {
     return await body(ctx);
