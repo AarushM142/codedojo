@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRound } from "../src/engine/core";
 import { guard } from "../src/runner/compile";
-import { whyPlain } from "../src/engine/why";
+import { whyChange, whyPlain } from "../src/engine/why";
 import { jsPack } from "../src/engine/js/pack";
 import { samples } from "../src/samples";
 import type { Question } from "../src/types";
@@ -24,11 +24,9 @@ describe("the reason after an answer", () => {
   it("binary search: names the boundary and the line where the two runs parted", async () => {
     const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "value")!;
     expect(q.snippet.find((l) => l.type === "add")!.text).toContain("low < high");
-    // Worked out by hand: looking for 16 in five items, two lines and the while run once, then two turns of four
-    // statements each: 3 + 4 + 4 = 11. On the third turn low and high are both 4, so only <= goes in.
     expect(q.why).toEqual([
       "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-      "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “const mid = Math.floor((low + high) / 2)”, and the changed one ran “return -1”.",
+      "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “const mid = Math.floor((low + high) / 2)”, and the changed one ran one that begins “return -1”.",
     ]);
   });
   it("every question in the samples has a reason", async () => {
@@ -68,6 +66,33 @@ describe("the reason after an answer", () => {
     const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "plain")!;
     const call = q.id.slice("plain:".length);
     expect(q.why![1].startsWith(`For ${call}, the last statement it started begins “return `)).toBe(true);
+  });
+  const parted = async (code: string, from: string, to: string, call: string) => {
+    const [own, changed] = await jsPack.trace([code, code.replace(from, to)], [call], [{ program: 0, call: 0 }, { program: 1, call: 0 }]);
+    return whyChange({ why: "W" } as Parameters<typeof whyChange>[0], call, own, changed);
+  };
+  it.each([
+    ["a function", "function inc(n) {"],
+    ["an exported function", "export function inc(n) {"],
+    ["an arrow function", "const inc = (n) => {"],
+  ])("changed line, %s: the same reason, with no step count", async (_, head) => {
+    const code = `${head}\n  let t = n;\n  if (t < 3) t = t + 1;\n  return t;\n}`;
+    expect(await parted(code, "t < 3", "t <= 3", "inc(3)")).toEqual([
+      "W",
+      "Running your code for inc(3), both versions ran the same statements at first. Then yours ran one that begins “return t”, and the changed one ran one that begins “t = t + 1”.",
+    ]);
+  });
+  it("changed line, a returned object: quoted as the start of a statement, not as a bare return", async () => {
+    const code = "function box(n) {\n  if (n > 0) return {\n    n,\n  };\n  return null;\n}";
+    expect((await parted(code, "n > 0", "n >= 0", "box(0)"))[1]).toBe(
+      "Running your code for box(0), both versions ran the same statements at first. Then yours ran one that begins “return null”, and the changed one ran one that begins “return {”.",
+    );
+  });
+  it("changed line, parted at the first statement", () => {
+    const step = (name: string, text: string) => ({ name, text });
+    expect(whyChange({ why: "W" } as Parameters<typeof whyChange>[0], "f(1)", [step("1.1", "a();")], [step("2.1", "b();")])[1]).toBe(
+      "Running your code for f(1), the two versions parted at once. Yours ran one that begins “a()”, and the changed one ran one that begins “b()”.",
+    );
   });
   it("sees two runs part inside one line", () => {
     const code = "function f(a, b) {\n  const n = a * 2;\n  if (n < b) return n; else return b;\n}";
