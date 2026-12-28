@@ -1,0 +1,206 @@
+{
+ "format": "code-dojo",
+ "version": 1,
+ "sample": true,
+ "name": "Sample student C",
+ "title": "Add three, get one",
+ "challenge": "cart",
+ "calls": [],
+ "files": {
+  "App.tsx": "import { useState } from \"react\";\nimport { addItem, removeItem, total, type Line } from \"./cart\";\nimport { products, type Product } from \"./products\";\n\n// A tiny shop. Each product has \"Add 1\" and \"Add 3\".\n\nexport default function App() {\n  // The rows in the cart. React redraws the page when this changes.\n  const [cart, setCart] = useState<Line[]>([]);\n\n  // Adds a product several times, one at a time.\n  function addMany(product: Product, count: number) {\n    for (let i = 0; i < count; i++) {\n      // Work out the next cart, then store it.\n      setCart((current) => addItem(current, product));\n    }\n  }\n\n  // Takes one away.\n  function removeOne(id: string) {\n    setCart((current) => removeItem(current, id));\n  }\n\n  // How many things are in the cart altogether.\n  const count = cart.reduce((sum, item) => sum + item.qty, 0);\n\n  return (\n    <main>\n      <h1>Corner shop</h1>\n\n      {/* One row of buttons for each product. */}\n      {products.map((product) => (\n        <div className=\"row\" key={product.id}>\n          <span>\n            {product.name}, ${product.price}\n          </span>\n          <button onClick={() => addMany(product, 1)}>Add 1 {product.name}</button>\n          <button onClick={() => addMany(product, 3)}>Add 3 {product.name}</button>\n        </div>\n      ))}\n\n      <h2>Cart ({count})</h2>\n      {cart.length === 0 && <p>Nothing here yet.</p>}\n      <ul>\n        {cart.map((item) => (\n          <li key={item.id}>\n            {item.name} x {item.qty}{\" \"}\n            <button onClick={() => removeOne(item.id)}>Remove 1 {item.name}</button>\n          </li>\n        ))}\n      </ul>\n      <p>Total: ${total(cart)}</p>\n    </main>\n  );\n}\n",
+  "cart.ts": "import type { Product } from \"./products\";\n\n// One row in the cart: a product and how many of it.\nexport type Line = { id: string; name: string; price: number; qty: number };\n\n// Adds ONE of a product and returns the cart to show next.\n// (Keep this function's name and parameters. The checks call it.)\nexport function addItem(cart: Line[], product: Product): Line[] {\n  // Is this product in the cart already?\n  const line = cart.find((item) => item.id === product.id);\n\n  if (line) {\n    // Yes: raise its quantity by one.\n    return cart.map((item) =>\n      item.id === product.id ? { ...item, qty: item.qty + 1 } : item,\n    );\n  }\n\n  // No: add a new row at the end with a quantity of one.\n  return [...cart, { ...product, qty: 1 }];\n}\n\n// Takes ONE of a product away. A row that reaches zero disappears.\nexport function removeItem(cart: Line[], id: string): Line[] {\n  return cart\n    .map((item) => (item.id === id ? { ...item, qty: item.qty - 1 } : item))\n    .filter((item) => item.qty > 0);\n}\n\n// Total price of everything in the cart.\nexport function total(cart: Line[]): number {\n  return cart.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\n",
+  "products.ts": "// The shop's products. This file is correct and read-only.\n// Prices are whole dollars, so there are no decimals to worry about.\n\nexport type Product = { id: string; name: string; price: number };\n\nexport const products: Product[] = [\n  { id: \"tea\", name: \"Tea\", price: 40 },\n  { id: \"mug\", name: \"Mug\", price: 250 },\n];\n"
+ },
+ "token": "safe_p5w7_",
+ "minutes": 9,
+ "runs": 3,
+ "hints": 0,
+ "paste": 1669,
+ "passes": true,
+ "started": 1,
+ "left": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "at": 1798263000000,
+   "files": {
+    "App.tsx": "import { useState } from \"react\";\nimport { addItem, removeItem, total, type Line } from \"./cart\";\nimport { products, type Product } from \"./products\";\n\n// A tiny shop. Each product has \"Add 1\" and \"Add 3\".\n\nexport default function App() {\n  // The rows in the cart. React redraws the page when this changes.\n  const [cart, setCart] = useState<Line[]>([]);\n\n  // Adds a product several times, one at a time.\n  function addMany(product: Product, count: number) {\n    for (let i = 0; i < count; i++) {\n      // Work out the next cart, then store it.\n      setCart((current) => addItem(current, product));\n    }\n  }\n\n  // Takes one away.\n  function removeOne(id: string) {\n    setCart((current) => removeItem(current, id));\n  }\n\n  // How many things are in the cart altogether.\n  const count = cart.reduce((sum, item) => sum + item.qty, 0);\n\n  return (\n    <main>\n      <h1>Corner shop</h1>\n\n      {/* One row of buttons for each product. */}\n      {products.map((product) => (\n        <div className=\"row\" key={product.id}>\n          <span>\n            {product.name}, ${product.price}\n          </span>\n          <button onClick={() => addMany(product, 1)}>Add 1 {product.name}</button>\n          <button onClick={() => addMany(product, 3)}>Add 3 {product.name}</button>\n        </div>\n      ))}\n\n      <h2>Cart ({count})</h2>\n      {cart.length === 0 && <p>Nothing here yet.</p>}\n      <ul>\n        {cart.map((item) => (\n          <li key={item.id}>\n            {item.name} x {item.qty}{\" \"}\n            <button onClick={() => removeOne(item.id)}>Remove 1 {item.name}</button>\n          </li>\n        ))}\n      </ul>\n      <p>Total: ${total(cart)}</p>\n    </main>\n  );\n}\n",
+    "cart.ts": "import type { Product } from \"./products\";\n\n// One row in the cart: a product and how many of it.\nexport type Line = { id: string; name: string; price: number; qty: number };\n\n// Adds ONE of a product and returns the cart to show next.\n// (Keep this function's name and parameters. The checks call it.)\nexport function addItem(cart: Line[], product: Product): Line[] {\n  // Is this product in the cart already?\n  const line = cart.find((item) => item.id === product.id);\n\n  if (line) {\n    // Yes: raise its quantity by one.\n    return cart.map((item) =>\n      item.id === product.id ? { ...item, qty: item.qty + 1 } : item,\n    );\n  }\n\n  // No: add a new row at the end with a quantity of one.\n  return [...cart, { ...product, qty: 1 }];\n}\n\n// Takes ONE of a product away. A row that reaches zero disappears.\nexport function removeItem(cart: Line[], id: string): Line[] {\n  return cart\n    .map((item) => (item.id === id ? { ...item, qty: item.qty - 1 } : item))\n    .filter((item) => item.qty > 0);\n}\n\n// Total price of everything in the cart.\nexport function total(cart: Line[]): number {\n  return cart.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\n",
+    "products.ts": "// The shop's products. This file is correct and read-only.\n// Prices are whole dollars, so there are no decimals to worry about.\n\nexport type Product = { id: string; name: string; price: number };\n\nexport const products: Product[] = [\n  { id: \"tea\", name: \"Tea\", price: 40 },\n  { id: \"mug\", name: \"Mug\", price: 250 },\n];\n"
+   },
+   "answers": [
+    {
+     "id": "undo:App.tsx:setCart(addItem(cart, product));>setCart((current) => addItem(current, product));#1",
+     "kind": "undo",
+     "prompt": "Suppose this change of yours is undone. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    for (let i = 0; i < count; i++) {"
+      },
+      {
+       "type": "ctx",
+       "text": "      // Work out the next cart, then store it."
+      },
+      {
+       "type": "del",
+       "text": "      setCart((current) => addItem(current, product));"
+      },
+      {
+       "type": "add",
+       "text": "      setCart(addItem(cart, product));"
+      },
+      {
+       "type": "ctx",
+       "text": "    }"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      }
+     ],
+     "chosen": [
+      "add-three",
+      "totals",
+      "remove"
+     ],
+     "answer": [
+      "add-three",
+      "totals",
+      "remove"
+     ],
+     "said": [
+      "Add 3 puts three in an empty cart",
+      "The count and total match the rows",
+      "Removing takes one away, and the last one clears the row"
+     ],
+     "correct": [
+      "Add 3 puts three in an empty cart",
+      "The count and total match the rows",
+      "Removing takes one away, and the last one clears the row"
+     ],
+     "evidence": [
+      "Add 3 puts three in an empty cart: The cart shows 1 tea, expected 3",
+      "The count and total match the rows: Expected Cart (5), the page says Cart (3)",
+      "Removing takes one away, and the last one clears the row: After adding 3 and removing 1 there are 0, expected 2"
+     ],
+     "right": true,
+     "seconds": 43,
+     "timedOut": false
+    },
+    {
+     "id": "change:App.tsx:setCart((current) => addItem(current, product));#1:6",
+     "kind": "change",
+     "prompt": "Suppose one line of your code becomes this. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    for (let i = 0; i < count; i++) {"
+      },
+      {
+       "type": "ctx",
+       "text": "      // Work out the next cart, then store it."
+      },
+      {
+       "type": "del",
+       "text": "      setCart((current) => addItem(current, product));"
+      },
+      {
+       "type": "add",
+       "text": "      // (line removed)"
+      },
+      {
+       "type": "ctx",
+       "text": "    }"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      }
+     ],
+     "chosen": [
+      "add-three",
+      "add-again",
+      "two-products",
+      "totals",
+      "remove"
+     ],
+     "answer": [
+      "add-three",
+      "add-again",
+      "two-products",
+      "totals",
+      "remove"
+     ],
+     "said": [
+      "Add 3 puts three in an empty cart",
+      "Adding the same product again updates the page",
+      "Different products keep separate rows",
+      "The count and total match the rows",
+      "Removing takes one away, and the last one clears the row"
+     ],
+     "correct": [
+      "Add 3 puts three in an empty cart",
+      "Adding the same product again updates the page",
+      "Different products keep separate rows",
+      "The count and total match the rows",
+      "Removing takes one away, and the last one clears the row"
+     ],
+     "evidence": [
+      "Add 3 puts three in an empty cart: The cart shows 0 tea, expected 3",
+      "Adding the same product again updates the page: After two clicks the cart shows 0 tea, expected 2",
+      "Different products keep separate rows: Expected one of each, got 0 tea and 0 mug",
+      "The count and total match the rows: Expected Cart (5), the page says Cart (0)",
+      "Removing takes one away, and the last one clears the row: There is no “Remove 1 Mug” button on the page"
+     ],
+     "right": true,
+     "seconds": 60,
+     "timedOut": false
+    },
+    {
+     "id": "probe:return-value",
+     "kind": "probe",
+     "prompt": "What does this return when it runs against your cart.ts?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "const start = [{ id: \"tea\", name: \"Tea\", price: 40, qty: 2 }];"
+      },
+      {
+       "type": "ctx",
+       "text": "const a = addItem(start, tea);"
+      },
+      {
+       "type": "ctx",
+       "text": "const b = addItem(start, tea);"
+      },
+      {
+       "type": "ctx",
+       "text": "total(b)"
+      }
+     ],
+     "chosen": [
+      "120"
+     ],
+     "answer": [
+      "120"
+     ],
+     "said": [
+      "120"
+     ],
+     "correct": [
+      "120"
+     ],
+     "evidence": [
+      "Your code gave: 120"
+     ],
+     "right": true,
+     "seconds": 32,
+     "timedOut": false
+    }
+   ]
+  }
+ ]
+}

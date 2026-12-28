@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { anyRound } from "../src/runner/anycode";
+import { guard } from "../src/runner/compile";
+import { samples } from "../src/samples";
+
+const lines = (code: string, call: string) => {
+  const out: string[] = [];
+  const value = new Function("__tick", "__line", `${guard(code, true, true)}\nreturn (${call});`)(() => {}, (n: string) => out.push(n));
+  return { out, value };
+};
+
+describe("the reason after an answer", () => {
+  it("binary search: names the boundary and the line where the two runs parted", () => {
+    const q = anyRound(samples[0].code, samples[0].calls, []).find((x) => x.kind === "value")!;
+    expect(q.snippet.find((l) => l.type === "add")!.text).toContain("low < high");
+    // Worked out by hand: looking for 16 in five items, two lines and the while run once, then two turns of four
+    // statements each: 3 + 4 + 4 = 11. On the third turn low and high are both 4, so only <= goes in.
+    expect(q.why).toEqual([
+      "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
+      "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “const mid = Math.floor((low + high) / 2)”, and the changed one ran “return -1”.",
+    ]);
+  });
+  it("every changed-line question in the samples has a reason, and a question about unchanged code has none", () => {
+    for (const s of samples) for (const q of anyRound(s.code, s.calls, [])) {
+      if (q.kind === "plain") expect(q.why).toBeUndefined();
+      else { expect(q.why).toHaveLength(2); expect(q.why!.join(" ")).not.toMatch(/undefined|__/); }
+    }
+  });
+  it("sees two runs part inside one line", () => {
+    const code = "function f(a, b) {\n  const n = a * 2;\n  if (n < b) return n; else return b;\n}";
+    expect(lines(code, "f(1, 5)").out).toEqual(["2.1", "3.1", "3.2"]);
+    expect(lines(code, "f(2, 3)").out).toEqual(["2.1", "3.1", "3.3"]);
+  });
+  it("records lines without changing what the code does", () => {
+    const code = `const twice = (x) => x * 2;
+function f(n) {
+  "use strict";
+  let out = 0;
+  for (let i = 0; i < n; i++) out += twice(i);
+  if (out > 5) return "big"; else if (out > 1) return "mid";
+  switch (n) { case 0: return "none"; default: out++; }
+  outer: while (true) { do break outer; while (true) }
+  return out;
+}`;
+    expect(lines(code, "f(4)").value).toBe("big");
+    expect(lines(code, "f(2)")).toEqual({ value: "mid", out: ["1.1", "4.1", "5.1", "5.2", "1.2", "5.2", "1.2", "6.1", "6.3", "6.4"] });
+    expect(lines(code, "f(0)").value).toBe("none");
+    expect(lines(code, "f(1)").value).toBe(1);
+  });
+});

@@ -1,0 +1,255 @@
+{
+ "format": "code-dojo",
+ "version": 1,
+ "sample": true,
+ "name": "Sample student G",
+ "title": "binarySearch",
+ "challenge": "",
+ "calls": [
+  "binarySearch([2, 5, 8, 12, 16], 16)",
+  "binarySearch([2, 5, 8, 12, 16], 2)",
+  "binarySearch([2, 5, 8, 12, 16], 8)",
+  "binarySearch([2, 5, 8, 12, 16], 9)"
+ ],
+ "files": {
+  "code.ts": "function binarySearch(list, target) {\n  let low = 0;\n  let high = list.length - 1;\n  while (low <= high) {\n    const mid = Math.floor((low + high) / 2);\n    if (list[mid] === target) return mid;\n    if (list[mid] < target) low = mid + 1;\n    else high = mid - 1;\n  }\n  return -1;\n}"
+ },
+ "token": "",
+ "minutes": 0,
+ "runs": 0,
+ "hints": 0,
+ "paste": 0,
+ "passes": true,
+ "started": 1,
+ "left": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "at": 1798263000000,
+   "files": {
+    "code.ts": "function binarySearch(list, target) {\n  let low = 0;\n  let high = list.length - 1;\n  while (low <= high) {\n    const mid = Math.floor((low + high) / 2);\n    if (list[mid] === target) return mid;\n    if (list[mid] < target) low = mid + 1;\n    else high = mid - 1;\n  }\n  return -1;\n}"
+   },
+   "answers": [
+    {
+     "id": "value:while (low <= high) {#1:9.1@binarySearch([2, 5, 8, 12, 16], 16)",
+     "kind": "value",
+     "prompt": "Suppose one line of your code becomes this. What does binarySearch([2, 5, 8, 12, 16], 16) give now?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function binarySearch(list, target) {"
+      },
+      {
+       "type": "ctx",
+       "text": "  let low = 0;"
+      },
+      {
+       "type": "ctx",
+       "text": "  let high = list.length - 1;"
+      },
+      {
+       "type": "del",
+       "text": "  while (low <= high) {"
+      },
+      {
+       "type": "add",
+       "text": "  while (low < high) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    const mid = Math.floor((low + high) / 2);"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] === target) return mid;"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] < target) low = mid + 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "    else high = mid - 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return -1;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "2"
+     ],
+     "answer": [
+      "-1"
+     ],
+     "said": [
+      "2"
+     ],
+     "correct": [
+      "-1"
+     ],
+     "evidence": [
+      "Before the change, binarySearch([2, 5, 8, 12, 16], 16) gave 4",
+      "After it: -1"
+     ],
+     "right": false,
+     "seconds": 26,
+     "timedOut": false
+    },
+    {
+     "id": "plain:binarySearch([2, 5, 8, 12, 16], 8)",
+     "kind": "plain",
+     "prompt": "This is your code as you wrote it. What does binarySearch([2, 5, 8, 12, 16], 8) give?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function binarySearch(list, target) {"
+      },
+      {
+       "type": "ctx",
+       "text": "  let low = 0;"
+      },
+      {
+       "type": "ctx",
+       "text": "  let high = list.length - 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  while (low <= high) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    const mid = Math.floor((low + high) / 2);"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] === target) return mid;"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] < target) low = mid + 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "    else high = mid - 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return -1;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "2"
+     ],
+     "answer": [
+      "2"
+     ],
+     "said": [
+      "2"
+     ],
+     "correct": [
+      "2"
+     ],
+     "evidence": [
+      "Your code gave: 2"
+     ],
+     "right": true,
+     "seconds": 43,
+     "timedOut": false
+    },
+    {
+     "id": "calls:let low = 0;#1:20.1",
+     "kind": "calls",
+     "prompt": "Suppose one line of your code becomes this. Which calls now give a different result?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function binarySearch(list, target) {"
+      },
+      {
+       "type": "del",
+       "text": "  let low = 0;"
+      },
+      {
+       "type": "add",
+       "text": "  let low = 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  let high = list.length - 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  while (low <= high) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    const mid = Math.floor((low + high) / 2);"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] === target) return mid;"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (list[mid] < target) low = mid + 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "    else high = mid - 1;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return -1;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "1"
+     ],
+     "answer": [
+      "1"
+     ],
+     "said": [
+      "binarySearch([2, 5, 8, 12, 16], 2)"
+     ],
+     "correct": [
+      "binarySearch([2, 5, 8, 12, 16], 2)"
+     ],
+     "evidence": [
+      "binarySearch([2, 5, 8, 12, 16], 16) still gives 4",
+      "binarySearch([2, 5, 8, 12, 16], 2) gave 0. Now: -1",
+      "binarySearch([2, 5, 8, 12, 16], 8) still gives 2",
+      "binarySearch([2, 5, 8, 12, 16], 9) still gives -1"
+     ],
+     "right": true,
+     "seconds": 60,
+     "timedOut": false
+    }
+   ]
+  }
+ ]
+}

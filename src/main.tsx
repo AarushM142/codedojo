@@ -1,0 +1,68 @@
+import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource/atkinson-hyperlegible/400.css";
+import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "./styles.css";
+import { byId } from "./challenges";
+import { Home } from "./ui/Home";
+import { Fix } from "./ui/Fix";
+import { Defend } from "./ui/Defend";
+import { Instructor } from "./ui/Instructor";
+import { Any } from "./ui/Any";
+import { Recover } from "./ui/Recover";
+import { openElsewhere, useStore } from "./store";
+
+/** While a prediction round is open in one tab, the code would give its answers away in another. */
+function RoundOpen() {
+  return (
+    <main className="defend">
+      <h1>A prediction round is open</h1>
+      <p className="lede">Your code and the checks are hidden until it ends.</p>
+      <p>Finish the round in your other tab, or close that tab. If it was closed already, this page comes back within two minutes.</p>
+    </main>
+  );
+}
+
+function App() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const f = () => { setHash(location.hash); scrollTo(0, 0); };
+    addEventListener("hashchange", f);
+    return () => removeEventListener("hashchange", f);
+  }, []);
+  const state = useStore();
+  const [, tick] = useState(0);
+  const hidden = openElsewhere(state);
+  useEffect(() => {
+    if (!hidden) return;
+    const timer = setTimeout(() => tick((n) => n + 1), state.open!.until - Date.now() + 50);
+    return () => clearTimeout(timer);
+  }, [state.open]);
+  const [, page, id] = hash.split("/");
+  const challenge = id ? byId(id) : undefined;
+  return (
+    <>
+      <header className="top">
+        <a href="#/" className="brand"><span className="logo" aria-hidden="true" />Code Dojo</a>
+        <nav>
+          <a href="#/" aria-current={!page ? "page" : undefined}>Home</a>
+          <a href="#/any" aria-current={page === "any" ? "page" : undefined}>Defend any function</a>
+          <a href="#/instructor" aria-current={page === "instructor" ? "page" : undefined}>Instructor demo</a>
+        </nav>
+      </header>
+      {hidden && ["fix", "defend", "any"].includes(page) ? <RoundOpen />
+        : page === "any" ? <Any key={id ?? ""} link={id} />
+        : page === "fix" && challenge ? <Fix key={id} challenge={challenge} />
+        : page === "defend" && challenge ? <Defend key={id} challenge={challenge} />
+        : page === "instructor" ? <Instructor /> : <Home />}
+    </>
+  );
+}
+
+// The editor measures its lines once, so the code font has to be there first. Never wait longer than a second.
+const font = document.fonts?.load('14px "JetBrains Mono"') ?? Promise.resolve();
+Promise.race([font, new Promise((r) => setTimeout(r, 1000))]).catch(() => {}).then(() => {
+  createRoot(document.getElementById("root")!).render(<StrictMode><Recover><App /></Recover></StrictMode>);
+});

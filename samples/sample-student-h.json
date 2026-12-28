@@ -1,0 +1,293 @@
+{
+ "format": "code-dojo",
+ "version": 1,
+ "sample": true,
+ "name": "Sample student H",
+ "title": "bubbleSort",
+ "challenge": "",
+ "calls": [
+  "bubbleSort([3, 1, 2])",
+  "bubbleSort([4, 3, 2, 1])",
+  "bubbleSort([1, 2, 3])"
+ ],
+ "files": {
+  "code.ts": "function bubbleSort(input) {\n  const list = [...input];\n  for (let end = list.length - 1; end > 0; end--) {\n    let swapped = false;\n    for (let i = 0; i < end; i++) {\n      if (list[i] > list[i + 1]) {\n        [list[i], list[i + 1]] = [list[i + 1], list[i]];\n        swapped = true;\n      }\n    }\n    if (!swapped) break;\n  }\n  return list;\n}"
+ },
+ "token": "",
+ "minutes": 0,
+ "runs": 0,
+ "hints": 0,
+ "paste": 0,
+ "passes": true,
+ "started": 1,
+ "left": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "at": 1798263000000,
+   "files": {
+    "code.ts": "function bubbleSort(input) {\n  const list = [...input];\n  for (let end = list.length - 1; end > 0; end--) {\n    let swapped = false;\n    for (let i = 0; i < end; i++) {\n      if (list[i] > list[i + 1]) {\n        [list[i], list[i + 1]] = [list[i + 1], list[i]];\n        swapped = true;\n      }\n    }\n    if (!swapped) break;\n  }\n  return list;\n}"
+   },
+   "answers": [
+    {
+     "id": "value:if (list[i] > list[i + 1]) {#1:5.1@bubbleSort([3, 1, 2])",
+     "kind": "value",
+     "prompt": "Suppose one line of your code becomes this. What does bubbleSort([3, 1, 2]) give now?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function bubbleSort(input) {"
+      },
+      {
+       "type": "ctx",
+       "text": "  const list = [...input];"
+      },
+      {
+       "type": "ctx",
+       "text": "  for (let end = list.length - 1; end > 0; end--) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    let swapped = false;"
+      },
+      {
+       "type": "ctx",
+       "text": "    for (let i = 0; i < end; i++) {"
+      },
+      {
+       "type": "del",
+       "text": "      if (list[i] > list[i + 1]) {"
+      },
+      {
+       "type": "add",
+       "text": "      if (list[i] > list[i + 2]) {"
+      },
+      {
+       "type": "ctx",
+       "text": "        [list[i], list[i + 1]] = [list[i + 1], list[i]];"
+      },
+      {
+       "type": "ctx",
+       "text": "        swapped = true;"
+      },
+      {
+       "type": "ctx",
+       "text": "      }"
+      },
+      {
+       "type": "ctx",
+       "text": "    }"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (!swapped) break;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return list;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "[3, 1, 2]"
+     ],
+     "answer": [
+      "[1, 3, 2]"
+     ],
+     "said": [
+      "[3, 1, 2]"
+     ],
+     "correct": [
+      "[1, 3, 2]"
+     ],
+     "evidence": [
+      "Before the change, bubbleSort([3, 1, 2]) gave [1, 2, 3]",
+      "After it: [1, 3, 2]"
+     ],
+     "right": false,
+     "seconds": 33,
+     "timedOut": false
+    },
+    {
+     "id": "plain:bubbleSort([4, 3, 2, 1])",
+     "kind": "plain",
+     "prompt": "This is your code as you wrote it. What does bubbleSort([4, 3, 2, 1]) give?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function bubbleSort(input) {"
+      },
+      {
+       "type": "ctx",
+       "text": "  const list = [...input];"
+      },
+      {
+       "type": "ctx",
+       "text": "  for (let end = list.length - 1; end > 0; end--) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    let swapped = false;"
+      },
+      {
+       "type": "ctx",
+       "text": "    for (let i = 0; i < end; i++) {"
+      },
+      {
+       "type": "ctx",
+       "text": "      if (list[i] > list[i + 1]) {"
+      },
+      {
+       "type": "ctx",
+       "text": "        [list[i], list[i + 1]] = [list[i + 1], list[i]];"
+      },
+      {
+       "type": "ctx",
+       "text": "        swapped = true;"
+      },
+      {
+       "type": "ctx",
+       "text": "      }"
+      },
+      {
+       "type": "ctx",
+       "text": "    }"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (!swapped) break;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return list;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "[4, 3, 2, 1]"
+     ],
+     "answer": [
+      "[1, 2, 3, 4]"
+     ],
+     "said": [
+      "[4, 3, 2, 1]"
+     ],
+     "correct": [
+      "[1, 2, 3, 4]"
+     ],
+     "evidence": [
+      "Your code gave: [1, 2, 3, 4]"
+     ],
+     "right": false,
+     "seconds": 50,
+     "timedOut": false
+    },
+    {
+     "id": "calls:for (let i = 0; i < end; i++) {#1:20.1",
+     "kind": "calls",
+     "prompt": "Suppose one line of your code becomes this. Which calls now give a different result?",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "function bubbleSort(input) {"
+      },
+      {
+       "type": "ctx",
+       "text": "  const list = [...input];"
+      },
+      {
+       "type": "ctx",
+       "text": "  for (let end = list.length - 1; end > 0; end--) {"
+      },
+      {
+       "type": "ctx",
+       "text": "    let swapped = false;"
+      },
+      {
+       "type": "del",
+       "text": "    for (let i = 0; i < end; i++) {"
+      },
+      {
+       "type": "add",
+       "text": "    for (let i = 1; i < end; i++) {"
+      },
+      {
+       "type": "ctx",
+       "text": "      if (list[i] > list[i + 1]) {"
+      },
+      {
+       "type": "ctx",
+       "text": "        [list[i], list[i + 1]] = [list[i + 1], list[i]];"
+      },
+      {
+       "type": "ctx",
+       "text": "        swapped = true;"
+      },
+      {
+       "type": "ctx",
+       "text": "      }"
+      },
+      {
+       "type": "ctx",
+       "text": "    }"
+      },
+      {
+       "type": "ctx",
+       "text": "    if (!swapped) break;"
+      },
+      {
+       "type": "ctx",
+       "text": "  }"
+      },
+      {
+       "type": "ctx",
+       "text": "  return list;"
+      },
+      {
+       "type": "ctx",
+       "text": "}"
+      }
+     ],
+     "chosen": [
+      "0",
+      "1"
+     ],
+     "answer": [
+      "0",
+      "1"
+     ],
+     "said": [
+      "bubbleSort([3, 1, 2])",
+      "bubbleSort([4, 3, 2, 1])"
+     ],
+     "correct": [
+      "bubbleSort([3, 1, 2])",
+      "bubbleSort([4, 3, 2, 1])"
+     ],
+     "evidence": [
+      "bubbleSort([3, 1, 2]) gave [1, 2, 3]. Now: [3, 1, 2]",
+      "bubbleSort([4, 3, 2, 1]) gave [1, 2, 3, 4]. Now: [4, 1, 2, 3]",
+      "bubbleSort([1, 2, 3]) still gives [1, 2, 3]"
+     ],
+     "right": true,
+     "seconds": 67,
+     "timedOut": false
+    }
+   ]
+  }
+ ]
+}

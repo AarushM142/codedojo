@@ -1,0 +1,8 @@
+node_modules
+dist
+
+# Planning files stay on our computers
+/docs/
+/CLAUDE.md
+/.claude/
+*.zip

@@ -1,0 +1,319 @@
+{
+ "format": "code-dojo",
+ "version": 1,
+ "sample": true,
+ "name": "Sample student F",
+ "title": "“Saved!” but it wasn’t",
+ "challenge": "saved",
+ "calls": [],
+ "files": {
+  "App.tsx": "import { useState } from \"react\";\nimport { saveProfile } from \"./api\";\n\n// A small profile page: type a display name, press Save.\n\n// The save button moves through these states:\n//   \"idle\"   nothing is happening\n//   \"saving\" we are waiting for the server\n//   \"saved\"  the server accepted the change\ntype Status = \"idle\" | \"saving\" | \"saved\";\n\nexport default function App() {\n  // What is typed in the box right now. Changes on every key press.\n  const [draft, setDraft] = useState(\"Asha\");\n\n  // The name shown in the greeting. This should be a name the server accepted.\n  const [savedName, setSavedName] = useState(\"Asha\");\n\n  // Which state the save button is in.\n  const [status, setStatus] = useState<Status>(\"idle\");\n\n  // The message from the server when it refuses. null means no error to show.\n  const [error, setError] = useState<string | null>(null);\n\n  // Runs when Save is pressed.\n  async function handleSave() {\n    // Show \"Saving...\" and lock the button so it cannot be pressed twice.\n    setStatus(\"saving\");\n    setError(null);\n\n    try {\n      // Send the new name to the server. See api.ts for what can happen.\n      await saveProfile({ name: draft });\n\n      // Update the greeting and tell the user it worked.\n      setSavedName(draft);\n      setStatus(\"saved\");\n    } catch (err) {\n      // The server refused: show its reason and unlock the button.\n      setError((err as Error).message);\n      setStatus(\"idle\");\n    }\n  }\n\n  return (\n    <main>\n      {/* The greeting uses savedName, not draft, so it ignores typing. */}\n      <h1>Hello, {savedName}</h1>\n\n      <label htmlFor=\"name\">Display name</label>\n      <input\n        id=\"name\"\n        value={draft}\n        onChange={(event) => setDraft(event.target.value)}\n      />\n\n      {/* The button is disabled while a save is in progress. */}\n      <button onClick={handleSave} disabled={status === \"saving\"}>\n        {status === \"saving\" ? \"Saving...\" : \"Save\"}\n      </button>\n\n      {/* At most one of these two lines should be on screen. */}\n      {status === \"saved\" && <p role=\"status\">Saved!</p>}\n      {error && <p role=\"alert\">{error}</p>}\n    </main>\n  );\n}\n",
+  "api.ts": "import { wait } from \"sim\";\n\n// SIMULATED SERVER. Nothing here leaves your browser.\n// This file is correct and read-only. Read it to learn the rules.\n\nexport type Profile = { name: string };\n\n// Names nobody is allowed to take.\nconst RESERVED = [\"admin\", \"root\", \"support\"];\n\n// Sends the profile to the server.\n//   Accepted: the promise resolves with the profile that was stored.\n//   Refused:  the promise rejects with an Error that has a readable message.\nexport async function saveProfile(profile: Profile): Promise<Profile> {\n  await wait(); // pretend the network takes a moment\n\n  if (profile.name.trim() === \"\") {\n    throw new Error(\"A name is required.\");\n  }\n  if (RESERVED.includes(profile.name.trim().toLowerCase())) {\n    throw new Error(\"That name is reserved.\");\n  }\n  return { name: profile.name.trim() };\n}\n"
+ },
+ "token": "safe_79k3_",
+ "minutes": 16,
+ "runs": 6,
+ "hints": 2,
+ "paste": 0,
+ "passes": true,
+ "started": 2,
+ "left": 0,
+ "rounds": [
+  {
+   "n": 1,
+   "at": 1798263000000,
+   "files": {
+    "App.tsx": "import { useState } from \"react\";\nimport { saveProfile } from \"./api\";\n\n// A small profile page: type a display name, press Save.\n\n// The save button moves through these states:\n//   \"idle\"   nothing is happening\n//   \"saving\" we are waiting for the server\n//   \"saved\"  the server accepted the change\ntype Status = \"idle\" | \"saving\" | \"saved\";\n\nexport default function App() {\n  // What is typed in the box right now. Changes on every key press.\n  const [draft, setDraft] = useState(\"Asha\");\n\n  // The name shown in the greeting. This should be a name the server accepted.\n  const [savedName, setSavedName] = useState(\"Asha\");\n\n  // Which state the save button is in.\n  const [status, setStatus] = useState<Status>(\"idle\");\n\n  // The message from the server when it refuses. null means no error to show.\n  const [error, setError] = useState<string | null>(null);\n\n  // Runs when Save is pressed.\n  async function handleSave() {\n    // Show \"Saving...\" and lock the button so it cannot be pressed twice.\n    setStatus(\"saving\");\n    setError(null);\n\n    try {\n      // Send the new name to the server. See api.ts for what can happen.\n      await saveProfile({ name: draft });\n\n      // Update the greeting and tell the user it worked.\n      setSavedName(draft);\n      setStatus(\"saved\");\n    } catch (err) {\n      // The server refused: show its reason and unlock the button.\n      setError((err as Error).message);\n      setStatus(\"idle\");\n    }\n  }\n\n  return (\n    <main>\n      {/* The greeting uses savedName, not draft, so it ignores typing. */}\n      <h1>Hello, {savedName}</h1>\n\n      <label htmlFor=\"name\">Display name</label>\n      <input\n        id=\"name\"\n        value={draft}\n        onChange={(event) => setDraft(event.target.value)}\n      />\n\n      {/* The button is disabled while a save is in progress. */}\n      <button onClick={handleSave} disabled={status === \"saving\"}>\n        {status === \"saving\" ? \"Saving...\" : \"Save\"}\n      </button>\n\n      {/* At most one of these two lines should be on screen. */}\n      {status === \"saved\" && <p role=\"status\">Saved!</p>}\n      {error && <p role=\"alert\">{error}</p>}\n    </main>\n  );\n}\n",
+    "api.ts": "import { wait } from \"sim\";\n\n// SIMULATED SERVER. Nothing here leaves your browser.\n// This file is correct and read-only. Read it to learn the rules.\n\nexport type Profile = { name: string };\n\n// Names nobody is allowed to take.\nconst RESERVED = [\"admin\", \"root\", \"support\"];\n\n// Sends the profile to the server.\n//   Accepted: the promise resolves with the profile that was stored.\n//   Refused:  the promise rejects with an Error that has a readable message.\nexport async function saveProfile(profile: Profile): Promise<Profile> {\n  await wait(); // pretend the network takes a moment\n\n  if (profile.name.trim() === \"\") {\n    throw new Error(\"A name is required.\");\n  }\n  if (RESERVED.includes(profile.name.trim().toLowerCase())) {\n    throw new Error(\"That name is reserved.\");\n  }\n  return { name: profile.name.trim() };\n}\n"
+   },
+   "answers": [
+    {
+     "id": "undo:App.tsx:>setError(null);#1",
+     "kind": "undo",
+     "prompt": "Suppose this change of yours is undone. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    // Show \"Saving...\" and lock the button so it cannot be pressed twice."
+      },
+      {
+       "type": "ctx",
+       "text": "    setStatus(\"saving\");"
+      },
+      {
+       "type": "del",
+       "text": "    setError(null);"
+      },
+      {
+       "type": "ctx",
+       "text": ""
+      },
+      {
+       "type": "ctx",
+       "text": "    try {"
+      }
+     ],
+     "chosen": [
+      "no-false-saved"
+     ],
+     "answer": [
+      "error-clears"
+     ],
+     "said": [
+      "A refused name does not say Saved!"
+     ],
+     "correct": [
+      "The old reason goes away when a later save works"
+     ],
+     "evidence": [
+      "The old reason goes away when a later save works: Saved! and the old error are both on screen"
+     ],
+     "right": false,
+     "seconds": 64,
+     "timedOut": false
+    },
+    {
+     "id": "change:App.tsx:await saveProfile({ name: draft });#1:0",
+     "kind": "change",
+     "prompt": "Suppose one line of your code becomes this. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    try {"
+      },
+      {
+       "type": "ctx",
+       "text": "      // Send the new name to the server. See api.ts for what can happen."
+      },
+      {
+       "type": "del",
+       "text": "      await saveProfile({ name: draft });"
+      },
+      {
+       "type": "add",
+       "text": "      saveProfile({ name: draft });"
+      },
+      {
+       "type": "ctx",
+       "text": ""
+      },
+      {
+       "type": "ctx",
+       "text": "      // Update the greeting and tell the user it worked."
+      }
+     ],
+     "chosen": [
+      "accepts-good"
+     ],
+     "answer": [
+      "no-false-saved",
+      "shows-reason",
+      "greeting-honest",
+      "error-clears",
+      "locks-button"
+     ],
+     "said": [
+      "An accepted name says Saved! and updates the greeting"
+     ],
+     "correct": [
+      "A refused name does not say Saved!",
+      "A refused name shows the server’s reason",
+      "A refused name leaves the greeting alone",
+      "The old reason goes away when a later save works",
+      "The button is locked while saving, and unlocks after a refusal"
+     ],
+     "evidence": [
+      "A refused name does not say Saved!: Saved! appeared before the server had answered",
+      "A refused name shows the server’s reason: The reason “That name is reserved.” never appeared",
+      "A refused name leaves the greeting alone: The greeting changed to admin although the save was refused",
+      "The old reason goes away when a later save works: The first save showed no reason, so there was nothing to clear",
+      "The button is locked while saving, and unlocks after a refusal: There is no “Saving...” button on the page"
+     ],
+     "right": false,
+     "seconds": 36,
+     "timedOut": false
+    },
+    {
+     "id": "probe:while-waiting",
+     "kind": "probe",
+     "prompt": "First a save of admin is refused. Then you type Ravi and press Save. Which message is on screen while that second save is still waiting?",
+     "snippet": [],
+     "chosen": [
+      "Neither message"
+     ],
+     "answer": [
+      "Neither message"
+     ],
+     "said": [
+      "Neither message"
+     ],
+     "correct": [
+      "Neither message"
+     ],
+     "evidence": [
+      "Your code gave: Neither message"
+     ],
+     "right": true,
+     "seconds": 53,
+     "timedOut": false
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "at": 1798263600000,
+   "files": {
+    "App.tsx": "import { useState } from \"react\";\nimport { saveProfile } from \"./api\";\n\n// A small profile page: type a display name, press Save.\n\n// The save button moves through these states:\n//   \"idle\"   nothing is happening\n//   \"saving\" we are waiting for the server\n//   \"saved\"  the server accepted the change\ntype Status = \"idle\" | \"saving\" | \"saved\";\n\nexport default function App() {\n  // What is typed in the box right now. Changes on every key press.\n  const [draft, setDraft] = useState(\"Asha\");\n\n  // The name shown in the greeting. This should be a name the server accepted.\n  const [savedName, setSavedName] = useState(\"Asha\");\n\n  // Which state the save button is in.\n  const [status, setStatus] = useState<Status>(\"idle\");\n\n  // The message from the server when it refuses. null means no error to show.\n  const [error, setError] = useState<string | null>(null);\n\n  // Runs when Save is pressed.\n  async function handleSave() {\n    // Show \"Saving...\" and lock the button so it cannot be pressed twice.\n    setStatus(\"saving\");\n    setError(null);\n\n    try {\n      // Send the new name to the server. See api.ts for what can happen.\n      await saveProfile({ name: draft });\n\n      // Update the greeting and tell the user it worked.\n      setSavedName(draft);\n      setStatus(\"saved\");\n    } catch (err) {\n      // The server refused: show its reason and unlock the button.\n      setError((err as Error).message);\n      setStatus(\"idle\");\n    }\n  }\n\n  return (\n    <main>\n      {/* The greeting uses savedName, not draft, so it ignores typing. */}\n      <h1>Hello, {savedName}</h1>\n\n      <label htmlFor=\"name\">Display name</label>\n      <input\n        id=\"name\"\n        value={draft}\n        onChange={(event) => setDraft(event.target.value)}\n      />\n\n      {/* The button is disabled while a save is in progress. */}\n      <button onClick={handleSave} disabled={status === \"saving\"}>\n        {status === \"saving\" ? \"Saving...\" : \"Save\"}\n      </button>\n\n      {/* At most one of these two lines should be on screen. */}\n      {status === \"saved\" && <p role=\"status\">Saved!</p>}\n      {error && <p role=\"alert\">{error}</p>}\n    </main>\n  );\n}\n",
+    "api.ts": "import { wait } from \"sim\";\n\n// SIMULATED SERVER. Nothing here leaves your browser.\n// This file is correct and read-only. Read it to learn the rules.\n\nexport type Profile = { name: string };\n\n// Names nobody is allowed to take.\nconst RESERVED = [\"admin\", \"root\", \"support\"];\n\n// Sends the profile to the server.\n//   Accepted: the promise resolves with the profile that was stored.\n//   Refused:  the promise rejects with an Error that has a readable message.\nexport async function saveProfile(profile: Profile): Promise<Profile> {\n  await wait(); // pretend the network takes a moment\n\n  if (profile.name.trim() === \"\") {\n    throw new Error(\"A name is required.\");\n  }\n  if (RESERVED.includes(profile.name.trim().toLowerCase())) {\n    throw new Error(\"That name is reserved.\");\n  }\n  return { name: profile.name.trim() };\n}\n"
+   },
+   "answers": [
+    {
+     "id": "undo:App.tsx:saveProfile({ name: draft });>await saveProfile({ name: draft });#1",
+     "kind": "undo",
+     "prompt": "Suppose this change of yours is undone. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    try {"
+      },
+      {
+       "type": "ctx",
+       "text": "      // Send the new name to the server. See api.ts for what can happen."
+      },
+      {
+       "type": "del",
+       "text": "      await saveProfile({ name: draft });"
+      },
+      {
+       "type": "add",
+       "text": "      saveProfile({ name: draft });"
+      },
+      {
+       "type": "ctx",
+       "text": ""
+      },
+      {
+       "type": "ctx",
+       "text": "      // Update the greeting and tell the user it worked."
+      }
+     ],
+     "chosen": [
+      "no-false-saved",
+      "shows-reason",
+      "greeting-honest",
+      "error-clears",
+      "locks-button"
+     ],
+     "answer": [
+      "no-false-saved",
+      "shows-reason",
+      "greeting-honest",
+      "error-clears",
+      "locks-button"
+     ],
+     "said": [
+      "A refused name does not say Saved!",
+      "A refused name shows the server’s reason",
+      "A refused name leaves the greeting alone",
+      "The old reason goes away when a later save works",
+      "The button is locked while saving, and unlocks after a refusal"
+     ],
+     "correct": [
+      "A refused name does not say Saved!",
+      "A refused name shows the server’s reason",
+      "A refused name leaves the greeting alone",
+      "The old reason goes away when a later save works",
+      "The button is locked while saving, and unlocks after a refusal"
+     ],
+     "evidence": [
+      "A refused name does not say Saved!: Saved! appeared before the server had answered",
+      "A refused name shows the server’s reason: The reason “That name is reserved.” never appeared",
+      "A refused name leaves the greeting alone: The greeting changed to admin although the save was refused",
+      "The old reason goes away when a later save works: The first save showed no reason, so there was nothing to clear",
+      "The button is locked while saving, and unlocks after a refusal: There is no “Saving...” button on the page"
+     ],
+     "right": true,
+     "seconds": 32,
+     "timedOut": false
+    },
+    {
+     "id": "change:App.tsx:setError(null);#1:6",
+     "kind": "change",
+     "prompt": "Suppose one line of your code becomes this. Which checks fail?",
+     "file": "App.tsx",
+     "snippet": [
+      {
+       "type": "ctx",
+       "text": "    // Show \"Saving...\" and lock the button so it cannot be pressed twice."
+      },
+      {
+       "type": "ctx",
+       "text": "    setStatus(\"saving\");"
+      },
+      {
+       "type": "del",
+       "text": "    setError(null);"
+      },
+      {
+       "type": "add",
+       "text": "    // (line removed)"
+      },
+      {
+       "type": "ctx",
+       "text": ""
+      },
+      {
+       "type": "ctx",
+       "text": "    try {"
+      }
+     ],
+     "chosen": [
+      "error-clears"
+     ],
+     "answer": [
+      "error-clears"
+     ],
+     "said": [
+      "The old reason goes away when a later save works"
+     ],
+     "correct": [
+      "The old reason goes away when a later save works"
+     ],
+     "evidence": [
+      "The old reason goes away when a later save works: Saved! and the old error are both on screen"
+     ],
+     "right": true,
+     "seconds": 49,
+     "timedOut": false
+    },
+    {
+     "id": "probe:good-then-bad",
+     "kind": "probe",
+     "prompt": "Ravi is saved successfully. Then you type admin, press Save, and wait for the answer. Which message is on screen at the end?",
+     "snippet": [],
+     "chosen": [
+      "“That name is reserved.”"
+     ],
+     "answer": [
+      "“That name is reserved.”"
+     ],
+     "said": [
+      "“That name is reserved.”"
+     ],
+     "correct": [
+      "“That name is reserved.”"
+     ],
+     "evidence": [
+      "Your code gave: “That name is reserved.”"
+     ],
+     "right": true,
+     "seconds": 66,
+     "timedOut": false
+    }
+   ]
+  }
+ ]
+}
