@@ -251,3 +251,4 @@ nav a[aria-current]:not(.join)::after{content:"";position:absolute;left:0;right:
   nav a,.home .more,.tiles .more,button.quiet,a.back,a.button,input,select{min-height:44px}
   .home .more,.tiles .more,button.quiet,a.back{display:inline-flex;align-items:center}
 }
+@media(max-width:380px){.home .code{font-size:10.5px}}
