@@ -185,7 +185,7 @@
       ],
       "why": [
        "This is set to 0 in your version and to 1 in the changed one.",
-       "For isPalindrome(\"Level\"), both versions took the same 5 steps first. Then yours ran “left++”, and the changed one ran “return false”."
+       "Running your code for isPalindrome(\"Level\"), both versions ran the same statements at first. Then yours ran one that begins “left++”, and the changed one ran one that begins “return false”."
       ]
      },
      {
@@ -273,7 +273,7 @@
       ],
       "why": [
        "The minus is now a plus.",
-       "For isPalindrome(\"Level\"), both versions took the same 5 steps first. Then yours ran “left++”, and the changed one ran “return false”."
+       "Running your code for isPalindrome(\"Level\"), both versions ran the same statements at first. Then yours ran one that begins “left++”, and the changed one ran one that begins “return false”."
       ]
      }
     ],
@@ -709,7 +709,7 @@
       ],
       "why": [
        "!== is true when the two sides differ. === is true when they are the same. The test is turned around.",
-       "For isPalindrome(\"Level\"), both versions took the same 5 steps first. Then yours ran “left++”, and the changed one ran “return false”."
+       "Running your code for isPalindrome(\"Level\"), both versions ran the same statements at first. Then yours ran one that begins “left++”, and the changed one ran one that begins “return false”."
       ]
      },
      {
@@ -797,7 +797,7 @@
       ],
       "why": [
        "This goes down by one in your version and by two in the changed one.",
-       "For isPalindrome(\"Level\"), both versions took the same 8 steps first. Then yours ran “left++”, and the changed one ran “return false”."
+       "Running your code for isPalindrome(\"Level\"), both versions ran the same statements at first. Then yours ran one that begins “left++”, and the changed one ran one that begins “return false”."
       ]
      }
     ],
@@ -1156,7 +1156,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “const mid = Math.floor((low + high) / 2)”, and the changed one ran “return -1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “const mid = Math.floor((low + high) / 2)”, and the changed one ran one that begins “return -1”."
       ]
      },
      {
@@ -1233,6 +1233,10 @@
       ],
       "evidence": [
        "Your code gave: 2"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For binarySearch([2, 5, 8, 12, 16], 8), the last statement it started begins “return mid”."
       ]
      },
      {
@@ -1319,7 +1323,7 @@
       ],
       "why": [
        "This is set to 0 in your version and to 1 in the changed one.",
-       "For binarySearch([2, 5, 8, 12, 16], 2), both versions took the same 9 steps first. Then yours ran “return mid”, and the changed one ran “if (list[mid] < target) low = mid + 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 2), both versions ran the same statements at first. Then yours ran one that begins “return mid”, and the changed one ran one that begins “if (list[mid] < target) low = mid + 1”."
       ]
      }
     ],
@@ -1738,7 +1742,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 13 steps first. Then yours ran “return mid”, and the changed one ran “if (list[mid] < target) low = mid - 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “return mid”, and the changed one ran one that begins “if (list[mid] < target) low = mid - 1”."
       ]
      },
      {
@@ -1826,7 +1830,7 @@
       ],
       "why": [
        "The minus is now a plus.",
-       "For binarySearch([2, 5, 8, 12, 16], 2), both versions took the same 9 steps first. Then yours ran “return mid”, and the changed one ran “if (list[mid] < target) low = mid + 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 2), both versions ran the same statements at first. Then yours ran one that begins “return mid”, and the changed one ran one that begins “if (list[mid] < target) low = mid + 1”."
       ]
      }
     ],
@@ -2166,7 +2170,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 6 steps first. Then yours ran “low = mid + 1”, and the changed one ran “high = mid - 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “low = mid + 1”, and the changed one ran one that begins “high = mid - 1”."
       ]
      },
      {
@@ -2253,7 +2257,7 @@
       ],
       "why": [
        "This takes away 2 instead of 1.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 13 steps first. Then yours ran “return mid”, and the changed one ran “if (list[mid] < target) low = mid + 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “return mid”, and the changed one ran one that begins “if (list[mid] < target) low = mid + 1”."
       ]
      },
      {
@@ -2343,7 +2347,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 5 steps first. Then yours ran “if (list[mid] < target) low = mid + 1”, and the changed one ran “return mid”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “if (list[mid] < target) low = mid + 1”, and the changed one ran one that begins “return mid”."
       ]
      }
     ],
@@ -2707,7 +2711,7 @@
       ],
       "why": [
        "This adds 2 instead of 1.",
-       "For bubbleSort([3, 1, 2]), both versions took the same 8 steps first. Then yours ran “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran “if (!swapped) break”."
+       "Running your code for bubbleSort([3, 1, 2]), both versions ran the same statements at first. Then yours ran one that begins “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran one that begins “if (!swapped) break”."
       ]
      },
      {
@@ -2796,6 +2800,10 @@
       ],
       "evidence": [
        "Your code gave: [1, 2, 3, 4]"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For bubbleSort([4, 3, 2, 1]), the last statement it started begins “return list”."
       ]
      },
      {
@@ -2890,7 +2898,7 @@
       ],
       "why": [
        "This is set to 0 in your version and to 1 in the changed one.",
-       "For bubbleSort([3, 1, 2]), both versions took the same 5 steps first. Then yours ran “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran “if (!swapped) break”."
+       "Running your code for bubbleSort([3, 1, 2]), both versions ran the same statements at first. Then yours ran one that begins “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran one that begins “if (!swapped) break”."
       ]
      }
     ],
@@ -3265,7 +3273,7 @@
       ],
       "why": [
        "This value is turned around.",
-       "For bubbleSort([4, 3, 2, 1]), both versions took the same 14 steps first. Then yours ran “let swapped = false”, and the changed one ran “break”."
+       "Running your code for bubbleSort([4, 3, 2, 1]), both versions ran the same statements at first. Then yours ran one that begins “let swapped = false”, and the changed one ran one that begins “break”."
       ]
      },
      {
@@ -3455,7 +3463,7 @@
       ],
       "why": [
        "This goes up by one in your version and by two in the changed one.",
-       "For bubbleSort([3, 1, 2]), both versions took the same 7 steps first. Then yours ran “if (list[i] > list[i + 1])”, and the changed one ran “if (!swapped) break”."
+       "Running your code for bubbleSort([3, 1, 2]), both versions ran the same statements at first. Then yours ran one that begins “if (list[i] > list[i + 1]) {”, and the changed one ran one that begins “if (!swapped) break”."
       ]
      }
     ],
@@ -3833,7 +3841,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For bubbleSort([3, 1, 2]), both versions took the same 8 steps first. Then yours ran “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran “if (!swapped) break”."
+       "Running your code for bubbleSort([3, 1, 2]), both versions ran the same statements at first. Then yours ran one that begins “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran one that begins “if (!swapped) break”."
       ]
      },
      {
@@ -3927,7 +3935,7 @@
       ],
       "why": [
        "This goes down by one in your version and by two in the changed one.",
-       "For bubbleSort([4, 3, 2, 1]), both versions took the same 19 steps first. Then yours ran “if (list[i] > list[i + 1])”, and the changed one ran “if (!swapped) break”."
+       "Running your code for bubbleSort([4, 3, 2, 1]), both versions ran the same statements at first. Then yours ran one that begins “if (list[i] > list[i + 1]) {”, and the changed one ran one that begins “if (!swapped) break”."
       ]
      },
      {
@@ -4023,7 +4031,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For bubbleSort([3, 1, 2]), both versions took the same 5 steps first. Then yours ran “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran “if (list[i] > list[i - 1])”."
+       "Running your code for bubbleSort([3, 1, 2]), both versions ran the same statements at first. Then yours ran one that begins “[list[i], list[i + 1]] = [list[i + 1], list[i]]”, and the changed one ran one that begins “if (list[i] > list[i - 1]) {”."
       ]
      }
     ],
@@ -4389,7 +4397,7 @@
       ],
       "why": [
        ">= is true when both sides are equal. > is false then. The two differ only when the sides are equal.",
-       "For grade(20, 50), both versions took the same 5 steps first. Then yours ran “return \"Pass\"”, and the changed one ran “return \"Fail\"”."
+       "Running your code for grade(20, 50), both versions ran the same statements at first. Then yours ran one that begins “return \"Pass\"”, and the changed one ran one that begins “return \"Fail\"”."
       ]
      },
      {
@@ -4454,6 +4462,10 @@
       ],
       "evidence": [
        "Your code gave: \"First class\""
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For grade(30, 50), the last statement it started begins “return \"First class\"”."
       ]
      },
      {
@@ -4528,7 +4540,7 @@
       ],
       "why": [
        ">= is true when both sides are equal. > is false then. The two differ only when the sides are equal.",
-       "For grade(45, 60), both versions took the same 3 steps first. Then yours ran “return \"Distinction\"”, and the changed one ran “if (percent >= 60) return \"First class\"”."
+       "Running your code for grade(45, 60), both versions ran the same statements at first. Then yours ran one that begins “return \"Distinction\"”, and the changed one ran one that begins “if (percent >= 60) return \"First class\"”."
       ]
      }
     ],
@@ -4811,7 +4823,7 @@
       ],
       "why": [
        ">= is true when both sides are equal. > is false then. The two differ only when the sides are equal.",
-       "For grade(30, 50), both versions took the same 4 steps first. Then yours ran “return \"First class\"”, and the changed one ran “if (percent >= 40) return \"Pass\"”."
+       "Running your code for grade(30, 50), both versions ran the same statements at first. Then yours ran one that begins “return \"First class\"”, and the changed one ran one that begins “if (percent >= 40) return \"Pass\"”."
       ]
      },
      {
@@ -4888,7 +4900,7 @@
       ],
       "why": [
        "This multiplies in your version and adds in the changed one.",
-       "For grade(30, 50), both versions took the same 3 steps first. Then yours ran “if (percent >= 60) return \"First class\"”, and the changed one ran “return \"Distinction\"”."
+       "Running your code for grade(30, 50), both versions ran the same statements at first. Then yours ran one that begins “if (percent >= 60) return \"First class\"”, and the changed one ran one that begins “return \"Distinction\"”."
       ]
      },
      {
@@ -4966,7 +4978,7 @@
       ],
       "why": [
        "This divides in your version and multiplies in the changed one.",
-       "For grade(45, 60), both versions took the same 2 steps first. Then yours ran “if (percent >= 75) return \"Distinction\"”, and the changed one ran “return \"Check the marks\"”."
+       "Running your code for grade(45, 60), both versions ran the same statements at first. Then yours ran one that begins “if (percent >= 75) return \"Distinction\"”, and the changed one ran one that begins “return \"Check the marks\"”."
       ]
      }
     ],
@@ -5340,6 +5352,10 @@
       ],
       "evidence": [
        "Your code gave: { a: 2 }"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For wordCount(\"a  a\"), the last statement it started begins “return counts”."
       ]
      },
      {
@@ -5411,7 +5427,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For wordCount(\"the cat and the hat\"), both versions took the same 5 steps first. Then yours ran “counts[word] = (counts[word] || 0) + 1”, and the changed one ran “continue”."
+       "Running your code for wordCount(\"the cat and the hat\"), both versions ran the same statements at first. Then yours ran one that begins “counts[word] = (counts[word] || 0) + 1”, and the changed one ran one that begins “continue”."
       ]
      }
     ],
@@ -5710,7 +5726,7 @@
       ],
       "why": [
        "< is false when both sides are equal. <= is true then. The two differ only when the sides are equal.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 7 steps first. Then yours ran “end = middle”, and the changed one ran “start = middle + 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “end = middle”, and the changed one ran one that begins “start = middle + 1”."
       ]
      },
      {
@@ -5779,6 +5795,10 @@
       ],
       "evidence": [
        "Your code gave: 0"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For binarySearch([2, 5, 8, 12, 16], 2), the last statement it started begins “return list[start] === target ? start : -1”."
       ]
      },
      {
@@ -6315,7 +6335,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 4 steps first. Then yours ran “start = middle + 1”, and the changed one ran “end = middle”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “start = middle + 1”, and the changed one ran one that begins “end = middle”."
       ]
      }
     ],
@@ -6703,7 +6723,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 7 steps first. Then yours ran “end = middle”, and the changed one ran “start = middle - 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “end = middle”, and the changed one ran one that begins “start = middle - 1”."
       ]
      },
      {
@@ -6785,7 +6805,7 @@
       ],
       "why": [
        "< is false when both sides are equal. <= is true then. The two differ only when the sides are equal.",
-       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “return list[start] === target ? start : -1”, and the changed one ran “const middle = (start + end) >> 1”."
+       "Running your code for binarySearch([2, 5, 8, 12, 16], 16), both versions ran the same statements at first. Then yours ran one that begins “return list[start] === target ? start : -1”, and the changed one ran one that begins “const middle = (start + end) >> 1”."
       ]
      }
     ],
@@ -7139,7 +7159,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For fib(10), both versions took the same 27 steps first. Then yours ran “const next = a + b”, and the changed one ran “return b”."
+       "Running your code for fib(10), both versions ran the same statements at first. Then yours ran one that begins “const next = a + b”, and the changed one ran one that begins “return b”."
       ]
      },
      {
@@ -7212,6 +7232,10 @@
       ],
       "evidence": [
        "Your code gave: 6765"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For fib(20), the last statement it started begins “return b”."
       ]
      },
      {
@@ -7623,7 +7647,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For primesUpTo(2), both versions took the same 5 steps first. Then yours ran “if (isPrime[i])”, and the changed one ran “return primes”."
+       "Running your code for primesUpTo(2), both versions ran the same statements at first. Then yours ran one that begins “if (isPrime[i]) {”, and the changed one ran one that begins “return primes”."
       ]
      },
      {
@@ -7704,6 +7728,10 @@
       ],
       "evidence": [
        "Your code gave: [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For primesUpTo(30), the last statement it started begins “return primes”."
       ]
      },
      {
@@ -7789,7 +7817,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For primesUpTo(2), both versions took the same 3 steps first. Then yours ran “isPrime[i] = true”, and the changed one ran “for (let i = 2; i <= limit; i++)”."
+       "Running your code for primesUpTo(2), both versions ran the same statements at first. Then yours ran one that begins “isPrime[i] = true”, and the changed one ran one that begins “for (let i = 2; i <= limit; i++) {”."
       ]
      }
     ],
@@ -8131,7 +8159,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For primesUpTo(10), both versions took the same 19 steps first. Then yours ran “isPrime[j] = false”, and the changed one ran “if (isPrime[i])”."
+       "Running your code for primesUpTo(10), both versions ran the same statements at first. Then yours ran one that begins “isPrime[j] = false”, and the changed one ran one that begins “if (isPrime[i]) {”."
       ]
      },
      {
@@ -8305,7 +8333,7 @@
       ],
       "why": [
        "This goes up by one in your version and by two in the changed one.",
-       "For primesUpTo(10), both versions took the same 21 steps first. Then yours ran “primes.push(i)”, and the changed one ran “if (isPrime[i])”."
+       "Running your code for primesUpTo(10), both versions ran the same statements at first. Then yours ran one that begins “primes.push(i)”, and the changed one ran one that begins “if (isPrime[i]) {”."
       ]
      }
     ],
@@ -8651,7 +8679,7 @@
       ],
       "why": [
        "This value is turned around.",
-       "For primesUpTo(10), both versions took the same 25 steps first. Then yours ran “if (isPrime[i])”, and the changed one ran “primes.push(i)”."
+       "Running your code for primesUpTo(10), both versions ran the same statements at first. Then yours ran one that begins “if (isPrime[i]) {”, and the changed one ran one that begins “primes.push(i)”."
       ]
      },
      {
@@ -8738,7 +8766,7 @@
       ],
       "why": [
        "This goes up by one in your version and by two in the changed one.",
-       "For primesUpTo(10), both versions took the same 8 steps first. Then yours ran “isPrime[i] = true”, and the changed one ran “for (let i = 2; i <= limit; i++)”."
+       "Running your code for primesUpTo(10), both versions ran the same statements at first. Then yours ran one that begins “isPrime[i] = true”, and the changed one ran one that begins “for (let i = 2; i <= limit; i++) {”."
       ]
      },
      {
@@ -8825,7 +8853,7 @@
       ],
       "why": [
        "+= adds to what is there. -= takes away from it. Taking away from text gives NaN unless the text is a number.",
-       "For primesUpTo(10), both versions took the same 20 steps first. Then yours ran “if (isPrime[i])”, and the changed one ran “isPrime[j] = false”."
+       "Running your code for primesUpTo(10), both versions ran the same statements at first. Then yours ran one that begins “if (isPrime[i]) {”, and the changed one ran one that begins “isPrime[j] = false”."
       ]
      }
     ],
@@ -9174,7 +9202,7 @@
       ],
       "why": [
        "<= is true when both sides are equal. < is false then. The two differ only when the sides are equal.",
-       "For fizzbuzz(5), both versions took the same 17 steps first. Then yours ran “if (i % 15 === 0) out.push(\"FizzBuzz\")”, and the changed one ran “return out.join(\" \")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “if (i % 15 === 0) out.push(\"FizzBuzz\")”, and the changed one ran one that begins “return out.join(\" \")”."
       ]
      },
      {
@@ -9243,6 +9271,10 @@
       ],
       "evidence": [
        "Your code gave: \"\""
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For fizzbuzz(0), the last statement it started begins “return out.join(\" \")”."
       ]
      },
      {
@@ -9321,7 +9353,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For fizzbuzz(5), both versions took the same 3 steps first. Then yours ran “if (i % 3 === 0) out.push(\"Fizz\")”, and the changed one ran “out.push(\"FizzBuzz\")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “if (i % 3 === 0) out.push(\"Fizz\")”, and the changed one ran one that begins “out.push(\"FizzBuzz\")”."
       ]
      }
     ],
@@ -9628,7 +9660,7 @@
       ],
       "why": [
        "This goes up by one in your version and by two in the changed one.",
-       "For fizzbuzz(5), both versions took the same 8 steps first. Then yours ran “if (i % 5 === 0) out.push(\"Buzz\")”, and the changed one ran “out.push(\"Fizz\")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “if (i % 5 === 0) out.push(\"Buzz\")”, and the changed one ran one that begins “out.push(\"Fizz\")”."
       ]
      },
      {
@@ -9707,7 +9739,7 @@
       ],
       "why": [
        "Your version compares with 0. The changed one compares with 1.",
-       "For fizzbuzz(5), both versions took the same 5 steps first. Then yours ran “out.push(String(i))”, and the changed one ran “out.push(\"Buzz\")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “out.push(String(i))”, and the changed one ran one that begins “out.push(\"Buzz\")”."
       ]
      },
      {
@@ -10098,7 +10130,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For fizzbuzz(5), both versions took the same 5 steps first. Then yours ran “out.push(String(i))”, and the changed one ran “out.push(\"Buzz\")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “out.push(String(i))”, and the changed one ran one that begins “out.push(\"Buzz\")”."
       ]
      },
      {
@@ -10177,7 +10209,7 @@
       ],
       "why": [
        "Your version compares with 0. The changed one compares with 1.",
-       "For fizzbuzz(5), both versions took the same 3 steps first. Then yours ran “if (i % 3 === 0) out.push(\"Fizz\")”, and the changed one ran “out.push(\"FizzBuzz\")”."
+       "Running your code for fizzbuzz(5), both versions ran the same statements at first. Then yours ran one that begins “if (i % 3 === 0) out.push(\"Fizz\")”, and the changed one ran one that begins “out.push(\"FizzBuzz\")”."
       ]
      },
      {
@@ -10638,6 +10670,10 @@
       ],
       "evidence": [
        "Your code gave: 0"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For sumDigits(0), the last statement it started begins “return total”."
       ]
      },
      {
@@ -10708,7 +10744,7 @@
       ],
       "why": [
        "This divides in your version and multiplies in the changed one.",
-       "For sumDigits(1234), both versions took the same 10 steps first. Then yours ran “return total”, and the changed one ran “total += n % 10”."
+       "Running your code for sumDigits(1234), both versions ran the same statements at first. Then yours ran one that begins “return total”, and the changed one ran one that begins “total += n % 10”."
       ]
      }
     ],
@@ -11058,7 +11094,7 @@
       ],
       "why": [
        "Math.floor rounds down and Math.ceil rounds up. They differ only when the number is not whole.",
-       "For sumDigits(1234), both versions took the same 10 steps first. Then yours ran “return total”, and the changed one ran “total += n % 10”."
+       "Running your code for sumDigits(1234), both versions ran the same statements at first. Then yours ran one that begins “return total”, and the changed one ran one that begins “total += n % 10”."
       ]
      },
      {
@@ -11130,7 +11166,7 @@
       ],
       "why": [
        "> is false when both sides are equal. >= is true then. The two differ only when the sides are equal.",
-       "For sumDigits(1234), both versions took the same 10 steps first. Then yours ran “return total”, and the changed one ran “total += n % 10”."
+       "Running your code for sumDigits(1234), both versions ran the same statements at first. Then yours ran one that begins “return total”, and the changed one ran one that begins “total += n % 10”."
       ]
      }
     ],
@@ -11494,6 +11530,10 @@
       ],
       "evidence": [
        "Your code gave: 0"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For countVowels(\"rhythm\"), the last statement it started begins “return count”."
       ]
      },
      {
@@ -11873,7 +11913,7 @@
       ],
       "why": [
        "Your version compares with 0. The changed one compares with 1.",
-       "For average([]), both versions took the same step first. Then yours ran “return 0”, and the changed one ran “let sum = 0”."
+       "Running your code for average([]), both versions ran the same statements at first. Then yours ran one that begins “return 0”, and the changed one ran one that begins “let sum = 0”."
       ]
      },
      {
@@ -11930,6 +11970,10 @@
       ],
       "evidence": [
        "Your code gave: 10"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For average([10]), the last statement it started begins “return sum / list.length”."
       ]
      },
      {
@@ -12365,7 +12409,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For average([1, 2, 3, 4]), both versions took the same step first. Then yours ran “let sum = 0”, and the changed one ran “return 0”."
+       "Running your code for average([1, 2, 3, 4]), both versions ran the same statements at first. Then yours ran one that begins “let sum = 0”, and the changed one ran one that begins “return 0”."
       ]
      }
     ],
@@ -12691,7 +12735,7 @@
       ],
       "why": [
        ">= is true when both sides are equal. > is false then. The two differ only when the sides are equal.",
-       "For toRoman(3), both versions took the same 12 steps first. Then yours ran “out += sym”, and the changed one ran “return out”."
+       "Running your code for toRoman(3), both versions ran the same statements at first. Then yours ran one that begins “out += sym”, and the changed one ran one that begins “return out”."
       ]
      },
      {
@@ -12768,6 +12812,10 @@
       ],
       "evidence": [
        "Your code gave: \"IX\""
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For toRoman(9), the last statement it started begins “return out”."
       ]
      },
      {
@@ -13177,7 +13225,7 @@
       ],
       "why": [
        "This adds 2 instead of 1.",
-       "For twoSum([2, 7, 11, 15], 9), both versions took the same 3 steps first. Then yours ran “return [i, j]”, and the changed one ran “if (list[i] + list[j] === target) return [i, j]”."
+       "Running your code for twoSum([2, 7, 11, 15], 9), both versions ran the same statements at first. Then yours ran one that begins “return [i, j]”, and the changed one ran one that begins “if (list[i] + list[j] === target) return [i, j]”."
       ]
      },
      {
@@ -13238,6 +13286,10 @@
       ],
       "evidence": [
        "Your code gave: [0, 1]"
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For twoSum([3, 3], 6), the last statement it started begins “return [i, j]”."
       ]
      },
      {
@@ -13308,7 +13360,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For twoSum([2, 7, 11, 15], 9), both versions took the same 3 steps first. Then yours ran “return [i, j]”, and the changed one ran “if (list[i] - list[j] === target) return [i, j]”."
+       "Running your code for twoSum([2, 7, 11, 15], 9), both versions ran the same statements at first. Then yours ran one that begins “return [i, j]”, and the changed one ran one that begins “if (list[i] - list[j] === target) return [i, j]”."
       ]
      }
     ],
@@ -13575,7 +13627,7 @@
       ],
       "why": [
        "The plus is now a minus. A minus turns text into NaN unless the text is a number.",
-       "For twoSum([3, 3], 6), both versions took the same 3 steps first. Then yours ran “return [i, j]”, and the changed one ran “if (list[i] + list[j] === target) return [i, j]”."
+       "Running your code for twoSum([3, 3], 6), both versions ran the same statements at first. Then yours ran one that begins “return [i, j]”, and the changed one ran one that begins “if (list[i] + list[j] === target) return [i, j]”."
       ]
      },
      {
@@ -13646,7 +13698,7 @@
       ],
       "why": [
        "This is set to 0 in your version and to 1 in the changed one.",
-       "For twoSum([2, 7, 11, 15], 9), both versions took the same 3 steps first. Then yours ran “return [i, j]”, and the changed one ran “if (list[i] + list[j] === target) return [i, j]”."
+       "Running your code for twoSum([2, 7, 11, 15], 9), both versions ran the same statements at first. Then yours ran one that begins “return [i, j]”, and the changed one ran one that begins “if (list[i] + list[j] === target) return [i, j]”."
       ]
      },
      {
@@ -13718,7 +13770,7 @@
       ],
       "why": [
        "=== is true when the two sides are the same. !== is true when they differ. The test is turned around.",
-       "For twoSum([2, 7, 11, 15], 9), both versions took the same 3 steps first. Then yours ran “return [i, j]”, and the changed one ran “if (list[i] + list[j] !== target) return [i, j]”."
+       "Running your code for twoSum([2, 7, 11, 15], 9), both versions ran the same statements at first. Then yours ran one that begins “return [i, j]”, and the changed one ran one that begins “if (list[i] + list[j] !== target) return [i, j]”."
       ]
      }
     ],
@@ -14074,6 +14126,10 @@
       ],
       "evidence": [
        "Your code gave: \"gh\""
+      ],
+      "why": [
+       "Nothing was changed for this question. The answer is what your own code did when it was run.",
+       "For caesar(\"hi\", -1), the last statement it started begins “return String.fromCharCode((((ch.charCodeAt(0) - base + shift) % 26) + 26) % 26…”."
       ]
      },
      {
