@@ -98,7 +98,8 @@ export function joinRoutes(deps: Deps) {
   app.post("/join", async (c) => {
     const input = await read(c);
     const saved = savedToken(c);
-    const codeShape = input.joinCode !== undefined && (input.name !== undefined || saved !== null) && input.returnCode === undefined;
+    // The name is checked after the code, so a wrong code is always recorded and answered first.
+    const codeShape = input.joinCode !== undefined && input.returnCode === undefined;
     const returnShape = input.returnCode !== undefined && input.joinCode === undefined && input.name === undefined;
     if (!codeShape && !returnShape) {
       fail("bad_request", BAD_FIELD);
@@ -172,7 +173,6 @@ export function joinRoutes(deps: Deps) {
         [code],
       );
       if (!cls) {
-        if (input.name === undefined) fail("bad_request", BAD_FIELD);
         await recordMiss();
         return refused("wrong_code", "That code does not match a class. Check it with your instructor.");
       }

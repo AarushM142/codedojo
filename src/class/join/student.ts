@@ -68,6 +68,12 @@ export function saveJoin(entry: SavedClass): boolean {
   return writeStore({ current: entry.classId, classes });
 }
 
+/** Every class this browser has joined, the current one first. */
+export function savedClasses(): SavedClass[] {
+  const store = readStore();
+  return [...store.classes].sort((x, y) => Number(y.classId === store.current) - Number(x.classId === store.current));
+}
+
 /** The saved entry for a class code, if this browser joined that class with it. */
 export function savedFor(code: string): SavedClass | undefined {
   const wanted = code.trim().toUpperCase();

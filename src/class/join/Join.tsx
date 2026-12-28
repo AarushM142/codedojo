@@ -3,13 +3,26 @@ import { call, ApiFailure } from "../client";
 import type { Joined, Me } from "../api";
 import type { PageProps } from "../index";
 import { OpenAssignments } from "./ClassHome";
-import { browserId, currentClass, forget, savedFor, saveJoin, type SavedClass } from "./student";
+import { browserId, forget, savedClasses, savedFor, saveJoin, type SavedClass } from "./student";
 import "./join.css";
 
 // The join may have been saved before the reply was lost. A retry then finds the name taken, so the message says what to do.
 const NETWORK_MESSAGE = "We could not reach the server. Press Join class again. If it then says your name is taken, ask your instructor for a return code.";
 const NAME_MESSAGE = "Type your name, then press Join class.";
 const RETURN_MESSAGE = "Type the return code your instructor gave you.";
+
+/** Tries the code with each saved class's token and no name. 201 is that class. 400 means the token is for another class, so the next is tried. Any other error stops. */
+async function joinWithSavedToken(wanted: string): Promise<Joined | null> {
+  for (const entry of savedClasses()) {
+    try {
+      return await call<Joined>("POST", "/join", { token: entry.token, body: { browser: browserId(), joinCode: wanted } });
+    } catch (error) {
+      if (error instanceof ApiFailure && error.status === 400) continue;
+      throw error;
+    }
+  }
+  return null;
+}
 
 interface Notice { tone: "alert" | "status"; text: string }
 
@@ -35,7 +48,6 @@ export default function Join({ segments }: PageProps) {
     const wanted = code.trim().toUpperCase();
     // A return code names the student, so a saved sign-in is not used in that mode.
     const before = returnMode ? undefined : savedFor(wanted);
-    if (!before && !returnMode && name.trim() === "") return setNotice({ tone: "alert", text: NAME_MESSAGE });
     if (returnMode && returnCode.trim() === "") return setNotice({ tone: "alert", text: RETURN_MESSAGE });
 
     setBusy(true);
@@ -48,10 +60,15 @@ export default function Join({ segments }: PageProps) {
         setNotice({ tone: "status", text: `You have joined ${me.class.name}. You stay signed in as ${before.name} on this browser.` });
         return;
       }
+      // A saved class is tried first, so a student whose code was replaced keeps their student without a name.
+      const viaSaved = returnMode ? null : await joinWithSavedToken(wanted);
       const reply = returnMode
         ? await call<Joined>("POST", "/join", { body: { browser: browserId(), returnCode: returnCode.trim() } })
-        // The saved token lets a student whose class code was replaced keep their student. The server accepts it only for that class.
-        : await call<Joined>("POST", "/join", { token: currentClass()?.token, body: { browser: browserId(), joinCode: wanted, name: name.trim() } });
+        : viaSaved ?? (name.trim() === "" ? null : await call<Joined>("POST", "/join", { body: { browser: browserId(), joinCode: wanted, name: name.trim() } }));
+      if (!reply) {
+        setNotice({ tone: "alert", text: NAME_MESSAGE });
+        return;
+      }
       const entry: SavedClass = {
         classId: reply.class.id,
         className: reply.class.name,
@@ -98,7 +115,19 @@ export default function Join({ segments }: PageProps) {
         <p className="lede">Type the code your instructor gave you, then your name.</p>
       </section>
       <form className="join-form" onSubmit={submit} noValidate>
-        <p className="fine">We keep your name and a scrambled copy of the token that keeps you signed in. Your answers and their times are kept with your class. This browser keeps the class code you joined with. After a wrong code, a browser id and your network address are held for 10 minutes, then deleted. No email or password is asked.</p>
+        <div className="fine storage">
+          <p>Code Dojo keeps these on its server:</p>
+          <ul>
+            <li>your name, and the class you joined</li>
+            <li>each question with its correct answer, what you answered, the result and the times</li>
+            <li>a scrambled copy of the token that keeps you signed in</li>
+            <li>a scrambled copy of any return code, with when it expires and whether it was used</li>
+            <li>while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted</li>
+            <li>your teacher's email is held by the sign-in service, not by Code Dojo</li>
+          </ul>
+          <p>This browser keeps: your sign-in token, your name, the class you joined (its name and id), the class code you joined with, and a random browser id.</p>
+          <p>No email or password is asked.</p>
+        </div>
         {returnMode ? (
           <label>
             Return code

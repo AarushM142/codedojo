@@ -439,8 +439,11 @@ describe("joining again with the saved token after the code changed (AC-2.2)", (
     const cls = await seedClass();
     const { json } = await joinWith(app, cls.code, "Old Code Student");
     await t.pool.query(`update app.classes set join_code = $2 where id = $1`, [cls.id, randomCode(6)]);
+    const before = await missRows();
     const res = await postJoin(app, { browser: browserId(), joinCode: cls.code }, randomAddress(), bearerOf(json.token));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("wrong_code");
+    expect(await missRows()).toBe(before + 2);
     const withName = await postJoin(app, { browser: browserId(), joinCode: cls.code, name: "Old Code Student" }, randomAddress(), bearerOf(json.token));
     expect(withName.status).toBe(404);
     expect((await withName.json()).error.code).toBe("wrong_code");
@@ -493,6 +496,37 @@ describe("joining again with the saved token after the code changed (AC-2.2)", (
     const browser = browserId();
     for (let i = 0; i < 10; i++) await joinWith(app, "LIM" + String(i).padStart(3, "0"), "Guess", browser);
     const res = await postJoin(app, { browser, joinCode: cls.code }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(429);
+  });
+});
+
+describe("a wrong code is answered before any name check (AC-2.5, AC-2.6)", () => {
+  it("records a wrong code with no name and answers 404 wrong_code", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const before = await missRows();
+    const res = await postJoin(app, { browser: browserId(), joinCode: "NOPE01" });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("wrong_code");
+    expect(await missRows()).toBe(before + 2);
+  });
+
+  it("does the same with a saved token that matches nothing", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const before = await missRows();
+    const res = await postJoin(app, { browser: browserId(), joinCode: "NOPE02" }, randomAddress(), { authorization: `Bearer ${randomBytes(32).toString("base64url")}` });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("wrong_code");
+    expect(await missRows()).toBe(before + 2);
+  });
+
+  it("answers 429 for a wrong code with no name once the browser is at the limit", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const browser = browserId();
+    for (let i = 0; i < 10; i++) await joinWith(app, "FULL" + String(i).padStart(2, "0"), "Guess", browser);
+    const res = await postJoin(app, { browser, joinCode: "NOPE03" });
     expect(res.status).toBe(429);
   });
 });

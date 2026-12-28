@@ -35,6 +35,9 @@ const ARCHIVED = "ARCHV2";
 const EMPTY = "EMPTY2";
 const REPLACED_OLD = "RPCD24";
 const REPLACED_NEW = "RPTW68";
+const MULTI_A = "PQRST2";
+const MULTI_A_NEW = "HJKMN7";
+const MULTI_B = "WXYZ36";
 const RETURN = "K7M2P9QX4R";
 const insertClass = async (code, archived = false) => (await pool.query(
   `insert into app.classes (owner_id, name, join_code, archived_at) values (gen_random_uuid(), $1, $2, $3) returning id`,
@@ -44,6 +47,8 @@ const classId = await insertClass(OPEN);
 await insertClass(ARCHIVED, true);
 await insertClass(EMPTY);
 await insertClass(REPLACED_OLD);
+await insertClass(MULTI_A);
+await insertClass(MULTI_B);
 await pool.query(`insert into app.assignments (class_id, title, lang, calls) values ($1, 'Open sums', 'js', '{"sum([1, 2])","sum([])"}')`, [classId]);
 await pool.query(
   `insert into app.assignments (class_id, title, lang, calls, closes_at) values ($1, 'Closed sums', 'js', '{"sum([1, 2])","sum([])"}', now() - interval '1 day')`,
@@ -64,7 +69,7 @@ const apiServer = serve({ fetch: api.fetch, port: API_PORT });
 
 const { url, visitor, watch, end, problems } = await start(APP_PORT);
 // Refused tries are expected replies, and the page shows each one as text. The browser also logs their status line, so only those lines are set aside.
-const EXPECTED_REFUSAL = /Failed to load resource: the server responded with a status of (401|404|409|410|429)/;
+const EXPECTED_REFUSAL = /Failed to load resource: the server responded with a status of (400|401|404|409|410|429)/;
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 const alertText = (page) => page.locator('[role="alert"]').first().innerText();
 const statusText = (page) => page.locator('[role="status"]').last().innerText();
@@ -86,12 +91,15 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
 {
   const { context, page } = await newPage(1440);
   await openJoin(page);
-  const note = page.locator("p.fine", { hasText: "We keep your name" });
+  const note = page.locator("div.storage");
   const noteBox = await note.boundingBox();
   const nameBox = await page.getByLabel("Your name", { exact: true }).boundingBox();
   ok(noteBox && nameBox && noteBox.y < nameBox.y, "the storage note is shown above the name field, before a name is typed");
   ok((await note.innerText()).includes("No email or password is asked."), "the note says no email or password is asked");
-  ok((await note.innerText()).includes("After a wrong code, a browser id and your network address are held for 10 minutes, then deleted."), "the note says what a wrong code holds, and for how long");
+  const noteText = await note.innerText();
+  ok(noteText.includes("while a wrong class code is counted: your browser id and your network address, for 10 minutes, then deleted"), "the note says what a wrong code holds, and for how long");
+  ok(noteText.includes("a scrambled copy of the token that keeps you signed in") && noteText.includes("a scrambled copy of any return code, with when it expires and whether it was used"), "the note lists the scrambled token and return code, as AC-2.4 does");
+  ok(noteText.includes("This browser keeps: your sign-in token, your name, the class you joined (its name and id), the class code you joined with, and a random browser id."), "the note says what this browser keeps");
   ok(await page.getByRole("button", { name: "I have a return code" }).isVisible(), "the return-code link is shown");
   await shot(page, "join-1440-empty");
 
@@ -128,6 +136,38 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
   const closed = page.locator(".ticket[aria-disabled='true']", { hasText: "Closed sums" });
   ok((await closed.count()) === 1 && (await closed.innerText()).includes("Closed"), "a closed assignment is shown as Closed and is not a link");
   await shot(page, "join-1440-joined");
+  await context.close();
+}
+
+// --- Two saved classes: the code of the first is replaced, and the student rejoins it with no name.
+{
+  const { context, page } = await newPage(1440);
+  await openJoin(page, `#/join/${MULTI_A}`);
+  await fill(page, "Your name", "Multi Ada");
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  await page.goto(url);
+  await openJoin(page, `#/join/${MULTI_B}`);
+  await fill(page, "Your name", "Multi Ada");
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  const studentsA = await count(`select count(*)::int as n from app.students s join app.classes c on c.id = s.class_id where c.join_code = $1 and s.name = 'Multi Ada'`, [MULTI_A]);
+  await pool.query(`update app.classes set join_code = $1 where join_code = $2`, [MULTI_A_NEW, MULTI_A]);
+  await page.goto(url);
+  await openJoin(page, `#/join/${MULTI_A_NEW}`);
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  const studentsAfter = await count(`select count(*)::int as n from app.students s join app.classes c on c.id = s.class_id where c.join_code = $1 and s.name = 'Multi Ada'`, [MULTI_A_NEW]);
+  ok(studentsA === 1 && studentsAfter === 1 && (await statusText(page)).includes("You stay signed in as Multi Ada"), "with two saved classes, a replaced code rejoins the right class with no name, as the same student");
+
+  // A wrong code costs exactly one wrong try, however many classes are saved.
+  const missesBefore = await count(`select count(*)::int as n from app.join_misses`);
+  await page.goto(url);
+  await openJoin(page, "#/join/NOPE99");
+  await submit(page);
+  await page.getByText("That code does not match a class. Check it with your instructor.").waitFor();
+  const missesAfter = await count(`select count(*)::int as n from app.join_misses`);
+  ok(missesAfter - missesBefore === 2, "one wrong code with saved classes records exactly one wrong try (a browser row and an address row)");
   await context.close();
 }
 
