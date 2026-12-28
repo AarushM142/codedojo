@@ -57,6 +57,8 @@ function App() {
         <a href="#/" className="brand"><span className="logo" aria-hidden="true" />Code Dojo</a>
         <nav>
           <a href="#/" aria-current={!page ? "page" : undefined}>Home</a>
+          <a href="#/join" aria-current={page === "join" || page === "class" ? "page" : undefined}>Join a class</a>
+          <a href="#/teach" aria-current={page === "teach" ? "page" : undefined}>Teach</a>
           <a href="#/any" aria-current={page === "any" ? "page" : undefined}>Defend any function</a>
           <a href="#/instructor" aria-current={page === "instructor" ? "page" : undefined}>Instructor demo</a>
           {libraryReady && <a href="#/library" aria-current={page === "library" ? "page" : undefined}>Library</a>}
