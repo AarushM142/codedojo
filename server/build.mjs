@@ -41,6 +41,8 @@ export async function buildServer(outdir) {
     target: "node24",
     outfile: `${outdir}/main.js`,
     logLevel: "silent",
+    // pg and other CommonJS packages call require(); an ES module bundle has no require, so give it one.
+    banner: { js: "import { createRequire as __createRequire } from \"node:module\"; const require = __createRequire(import.meta.url);" },
   });
   await buildRunner(`${outdir}/runner-js.js`);
 }
