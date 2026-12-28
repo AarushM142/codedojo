@@ -1,6 +1,7 @@
 // Shared by the browser tests. They use the production build, or the development server when DEV=1 is set.
 import { createServer, preview } from "vite";
 import { chromium } from "playwright";
+import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -45,9 +46,24 @@ export async function runChecks(page) {
   await page.waitForTimeout(100);
   return { pass: await page.locator(".checks li.pass").count(), fail: await page.locator(".checks li.fail").count() };
 }
-export async function startClock(page) {
+// Practice-any rounds are worked out in the page, not sent back to the test, so the test works them out with the same engine.
+let engineModule;
+/** The question engine and the sample functions, bundled for Node from tests/engine/direct.ts. */
+export async function engine() {
+  if (!engineModule) {
+    const out = await build({ entryPoints: [`${root}tests/engine/direct.ts`], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent" });
+    engineModule = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  }
+  return engineModule;
+}
+/** The three questions the practice-any page shows for this code and calls, given the questions already asked. */
+export async function roundFor(code, calls, asked = []) {
+  return (await engine()).roundOf(code, calls, asked);
+}
+/** Starts the clock. `expected` is the round for practice-any pages; fix and defend pages send theirs back to the test. */
+export async function startClock(page, expected) {
   await page.getByRole("button", { name: "Start the clock" }).click({ timeout: 60000 });
-  return page.evaluate(() => window.__round);
+  return expected ?? page.evaluate(() => window.__round);
 }
 /** Answers the three questions. The first `wrong` of them are answered wrongly. */
 export async function answerAll(page, qs, wrong = 0, look = async () => {}) {

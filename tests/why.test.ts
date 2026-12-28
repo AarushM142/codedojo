@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { anyRound } from "../src/runner/anycode";
+import { makeRound } from "../src/engine/core";
 import { guard } from "../src/runner/compile";
 import { samples } from "../src/samples";
+import type { Question } from "../src/types";
+import { direct } from "./engine/direct";
+
+/** The three questions for one function, asked fresh. */
+async function questionsOf(code: string, calls: string[]): Promise<Question[]> {
+  const r = await makeRound(direct, { lang: "js", code, calls }, []);
+  if (r.kind !== "full") throw new Error(`expected three questions, got ${r.kind}`);
+  return r.questions;
+}
 
 const lines = (code: string, call: string) => {
   const out: string[] = [];
@@ -10,8 +19,8 @@ const lines = (code: string, call: string) => {
 };
 
 describe("the reason after an answer", () => {
-  it("binary search: names the boundary and the line where the two runs parted", () => {
-    const q = anyRound(samples[0].code, samples[0].calls, []).find((x) => x.kind === "value")!;
+  it("binary search: names the boundary and the line where the two runs parted", async () => {
+    const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "value")!;
     expect(q.snippet.find((l) => l.type === "add")!.text).toContain("low < high");
     // Worked out by hand: looking for 16 in five items, two lines and the while run once, then two turns of four
     // statements each: 3 + 4 + 4 = 11. On the third turn low and high are both 4, so only <= goes in.
@@ -20,8 +29,8 @@ describe("the reason after an answer", () => {
       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “const mid = Math.floor((low + high) / 2)”, and the changed one ran “return -1”.",
     ]);
   });
-  it("every changed-line question in the samples has a reason, and a question about unchanged code has none", () => {
-    for (const s of samples) for (const q of anyRound(s.code, s.calls, [])) {
+  it("every changed-line question in the samples has a reason, and a question about unchanged code has none", async () => {
+    for (const s of samples) for (const q of await questionsOf(s.code, s.calls)) {
       if (q.kind === "plain") expect(q.why).toBeUndefined();
       else { expect(q.why).toHaveLength(2); expect(q.why!.join(" ")).not.toMatch(/undefined|__/); }
     }

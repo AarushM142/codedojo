@@ -3,6 +3,8 @@
 import { byId, challenges, unixLines } from "./challenges";
 import { changedLines } from "./diff";
 import { runJob } from "./sandbox";
+import { rebuildRound } from "./engine/core";
+import { browserExecutor } from "./engine/browser";
 import { allPass, finished, largestOutsidePaste, markerName, originals, sameFiles, score, signalsOf, verdict, type Facts, type State, type Verdict, type Work } from "./store";
 import type { Rechecked } from "./runner/entry";
 import type { Answered, FileMap, Round } from "./types";
@@ -125,11 +127,10 @@ export async function recheck(p: Proof): Promise<Row> {
   const rounds: ProofRound[] = [];
   try {
     // A student may add calls between rounds, so each round is marked with the calls it was asked about.
-    const run = (files: FileMap, ids: string[], calls = p.calls) => {
+    const run = async (files: FileMap, ids: string[], calls = p.calls): Promise<Rechecked> => {
       const app = byId(p.challenge);
-      return runJob<Rechecked>(app
-        ? { type: "recheck", challenge: app.id, files, original: originals(app.id), editable: app.files.filter((f) => f.editable).map((f) => f.name), ids }
-        : { type: "recheck-any", code: files[CODE], calls, ids });
+      if (!app) return { passes: true, questions: await rebuildRound(browserExecutor, { lang: "js", code: files[CODE], calls }, ids) };
+      return runJob<Rechecked>({ type: "recheck", challenge: app.id, files, original: originals(app.id), editable: app.files.filter((f) => f.editable).map((f) => f.name), ids });
     };
     if (!p.rounds.length) passes = (await run(p.files, [])).passes;
     for (const r of p.rounds) {

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unixLines } from "../src/challenges";
 import { byUrgency, MAX_BYTES, parseProof, proofOf, recheck, sampleProofs, type Proof } from "../src/proof";
-import { anyRebuild, anyRound } from "../src/runner/anycode";
+import { makeRound } from "../src/engine/core";
+import { direct } from "./engine/direct";
 import { buildRound, rebuild } from "../src/runner/defence";
 import { runSuite } from "../src/runner/harness";
 import { suites } from "../src/challenges/suites";
@@ -13,7 +14,8 @@ import type { Answered, FileMap, Question, Round } from "../src/types";
 // The real sandbox needs a browser. Here the same work runs in the test's own page.
 vi.mock("../src/sandbox", () => ({
   runJob: async (job: any) => {
-    if (job.type === "recheck-any") return { passes: true, questions: anyRebuild(job.code, job.calls, job.ids) };
+    // The question engine runs here in the test's page, the same code as the sandbox runs in the browser.
+    if (job.type === "engine") return direct(job.request);
     const suite = await runSuite(job.files, suites[job.challenge].tests);
     return { passes: !suite.compileError && suite.results.every((t) => t.pass), questions: await rebuild({ original: job.original, current: job.files, editable: job.editable, ...suites[job.challenge] }, job.ids) };
   },
@@ -27,6 +29,12 @@ const reply = (q: Question, right: boolean): Answered => {
 };
 const round = (qs: Question[], f: FileMap, right: number): Round => ({ at: 1, files: f, ids: qs.map((q) => q.id), answers: qs.map((q, i) => reply(q, i < right)) });
 const again = (p: Proof, change: (p: any) => void = () => {}) => { const copy = JSON.parse(JSON.stringify(p)); change(copy); return recheck(parseProof(JSON.stringify(copy))); };
+/** The three questions for a function of one's own, as the defend page asks them. */
+async function questionsOf(code: string, calls: string[]): Promise<Question[]> {
+  const r = await makeRound(direct, { lang: "js", code, calls }, []);
+  if (r.kind !== "full") throw new Error(`expected three questions, got ${r.kind}`);
+  return r.questions;
+}
 
 beforeEach(() => { localStorage.clear(); mutate(() => ({ name: "Asha" })); });
 async function appProof(right: number) {
@@ -35,15 +43,16 @@ async function appProof(right: number) {
   putRounds({ app: "saved" }, () => [round(qs, files, right)]);
   return proofOf(getState(), { app: "saved" });
 }
-function anyProof(right: number) {
+async function anyProof(right: number) {
   const { code, calls } = samples[0], f = { "code.ts": code };
-  mutate(() => ({ any: { a: { title: "Lab 4", calls, files: f, rounds: [round(anyRound(code, calls, []), f, right)] } } }));
+  const qs = await questionsOf(code, calls);
+  mutate(() => ({ any: { a: { title: "Lab 4", calls, files: f, rounds: [round(qs, f, right)] } } }));
   return proofOf(getState(), { any: "a" });
 }
 
 describe("a file from a student", () => {
   it("comes back with the same score and full questions", async () => {
-    for (const p of [await appProof(1), anyProof(2)]) {
+    for (const p of [await appProof(1), await anyProof(2)]) {
       const row = await again(p);
       expect(row.problems).toEqual([]);
       expect(row.source).toBe("checked");
@@ -53,7 +62,8 @@ describe("a file from a student", () => {
   });
   it("adding calls between rounds is not counted as a mismatch", async () => {
     const { code, calls } = samples[0], f = { "code.ts": code }, few = calls.slice(1, 3);
-    mutate(() => ({ any: { a: { title: "Lab 4", calls, files: f, rounds: [{ ...round(anyRound(code, few, []), f, 3), calls: few }] } } }));
+    const qs = await questionsOf(code, few);
+    mutate(() => ({ any: { a: { title: "Lab 4", calls, files: f, rounds: [{ ...round(qs, f, 3), calls: few }] } } }));
     const row = await again(proofOf(getState(), { any: "a" }));
     expect(row.problems).toEqual([]);
     expect(row.facts.first).toBe(3);
@@ -63,14 +73,14 @@ describe("a file from a student", () => {
       (p) => { p.rounds[0].answers[2].right = true; },
       (p) => { p.rounds[0].answers[2].answer = p.rounds[0].answers[2].chosen; p.rounds[0].answers[2].right = true; },
     ];
-    for (const p of [await appProof(1), anyProof(1)]) for (const edit of edits) {
+    for (const p of [await appProof(1), await anyProof(1)]) for (const edit of edits) {
       const row = await again(p, edit);
       expect(row.source).toBe("mismatch");
       expect(row.facts.first).toBe(1);
     }
   });
   it("swapped code, made-up questions and repeated questions do not match", async () => {
-    const p = await appProof(3), any = anyProof(3);
+    const p = await appProof(3), any = await anyProof(3);
     expect((await again(p, (x) => { x.rounds[0].files["App.tsx"] = originals("saved")["App.tsx"]; })).source).toBe("mismatch");
     expect((await again(any, (x) => { x.rounds[0].answers[0].id = "calls:made up"; })).facts.first).toBeNull();
     expect((await again(any, (x) => { x.rounds[0].answers[1] = x.rounds[0].answers[0]; })).problems.join()).toContain("more than once");
@@ -80,7 +90,7 @@ describe("a file from a student", () => {
     expect(p.files["api.ts"]).toBe(originals("saved")["api.ts"]);
   });
   it("broken, huge and odd files are refused with a reason", async () => {
-    const p = anyProof(3), bad = (change: (x: any) => void) => () => { const x = JSON.parse(JSON.stringify(p)); change(x); parseProof(JSON.stringify(x)); };
+    const p = await anyProof(3), bad = (change: (x: any) => void) => () => { const x = JSON.parse(JSON.stringify(p)); change(x); parseProof(JSON.stringify(x)); };
     expect(() => parseProof("{oops")).toThrow(/not a defence file/);
     expect(() => parseProof("null")).toThrow(/not a defence file/);
     expect(() => parseProof(" ".repeat(MAX_BYTES + 1))).toThrow(/too large/);

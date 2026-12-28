@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Question } from "../types";
-import { runJob } from "../sandbox";
+import { makeRound, reasonText } from "../engine/core";
+import { browserExecutor } from "../engine/browser";
 import { samples } from "../samples";
 import { hash } from "../seed";
 import { plainCall, plainCode, signature } from "../runner/compile";
@@ -39,7 +40,12 @@ export function Any({ link }: { link?: string }) {
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const save = (next: Partial<typeof draft>) => { setProblem(""); mutate((s) => ({ drafts: { ...s.drafts, [key]: { ...draft, ...s.drafts[key], ...next } } })); };
-  const ask = (code: string, calls: string[], asked: string[]) => runJob<Question[]>({ type: "any", code, calls, asked }, 20000);
+  const ask = async (code: string, calls: string[], asked: string[]): Promise<Question[]> => {
+    const r = await makeRound(browserExecutor, { lang: "js", code, calls }, asked);
+    if (r.kind === "full") return r.questions;
+    // A short round is no round on the practice pages, so it gets the same reason as none.
+    throw new Error(reasonText(r.kind === "none" ? r.reason : asked.length ? "used_up" : "too_simple", { calls: calls.length, fixedCalls: !!given }));
+  };
 
   if (link && !given) return (
     <main className="defend"><h1>This assignment link does not work</h1><p>It is damaged, too long, or was not made here. Ask your instructor to send it again.</p><a className="button primary" href="#/any">Defend a function of your own</a></main>
