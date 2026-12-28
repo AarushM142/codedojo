@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChallengeMeta, SuiteResult } from "../types";
 import { changedLines } from "../diff";
 import { makeFrame, runJob } from "../sandbox";
-import { allPass, markerText, noteCopy, notePaste, originals, sameFiles, sessionOf, setState, suiteStars, updateSession, useStore } from "../store";
+import { allPass, markerText, noteCopy, notePaste, originals, sameFiles, sessionOf, setState, suiteStars, trapCode, updateSession, useStore } from "../store";
 import { Editor } from "./Editor";
 import { Handin } from "./Round";
 import { Stars } from "./bits";
@@ -101,8 +101,9 @@ export function Fix({ challenge: c }: { challenge: ChallengeMeta }) {
 
   async function copyAll() {
     const marker = state.marker ? `\n${markerText(s.token)}` : "";
-    const text = `${c.report}\n\n${c.task}${marker}\n\n${c.files.map((f) => `// ${f.name}\n${s.files[f.name]}`).join("\n\n")}`;
-    try { await navigator.clipboard.writeText(text); noteCopy(c.id, text); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    const all = (code: (name: string) => string) => `${c.report}\n\n${c.task}${marker}\n\n${c.files.map((f) => `// ${f.name}\n${code(f.name)}`).join("\n\n")}`;
+    const text = all((name) => (state.marker && name === "App.tsx" ? trapCode(s.files[name], s.token) : s.files[name]));
+    try { await navigator.clipboard.writeText(text); noteCopy(c.id, all((name) => s.files[name])); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { setProblem("The browser blocked copying. Select the text and copy it by hand."); }
   }
 
@@ -144,7 +145,7 @@ export function Fix({ challenge: c }: { challenge: ChallengeMeta }) {
           <button className="quiet" onClick={copyAll}>{copied ? "Copied" : "Copy task and code"}</button>
           <button className="quiet" onClick={reset}>Start over</button>
         </div>
-        <Editor key={`${c.id}/${file}`} file={file} value={s.files[file]} readOnly={!current.editable}
+        <Editor key={`${c.id}/${file}`} file={file} value={s.files[file]} readOnly={!current.editable} token={s.token} trap={state.marker && file === "App.tsx"}
           onChange={(v) => updateSession(c.id, (x) => ({ files: { ...x.files, [file]: v } }))}
           onCopy={(text) => noteCopy(c.id, text)} onPaste={(text) => notePaste(c.id, text, file)} />
         <div className="actions">
@@ -176,7 +177,7 @@ export function Fix({ challenge: c }: { challenge: ChallengeMeta }) {
 
       <section className="notice">
         <p>
-          This page records the time you spend, how often you run checks, how much you paste from outside the editor, hints and lines changed{state.marker ? ". The task text also carries a hidden sentence that asks AI tools to use a certain name" : ""}. Using AI is allowed. If the records point to AI, your instructor sees “AI use suspected” with the reason, next to how well you defended the code.
+          This page records the time you spend, how often you run checks, how much you paste from outside the editor, hints and lines changed{state.marker ? ". The task text also carries a hidden sentence that asks AI tools to use a certain name, and code copied from App.tsx also carries a hidden line that asks for the same" : ""}. Using AI is allowed. If the records point to AI, your instructor sees “AI use suspected” with the reason, next to how well you defended the code.
         </p>
         {s.last && <Handin work={{ app: c.id }} button="Download my work so far" />}
       </section>
