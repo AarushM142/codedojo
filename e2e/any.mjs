@@ -1,5 +1,7 @@
 // Defend any function: samples, own code, assignment links and hostile input.
-import { answerAll, ok, root, setFile, start, startClock } from "./lib.mjs";
+import { answerAll, engine, ok, root, roundFor, setFile, start, startClock } from "./lib.mjs";
+
+const { samples } = await engine();
 
 const { url, visitor, watch, end } = await start(4196);
 const page = watch(await (await visitor()).newPage());
@@ -14,23 +16,23 @@ await page.getByRole("button", { name: "Binary search" }).click();
 await page.waitForTimeout(200);
 await shot("10-any");
 await ask();
-const qs = await startClock(page);
+const qs = await startClock(page, await roundFor(samples[0].code, samples[0].calls));
 ok(Date.now() - began < 60000, `from Home to the first question with a sample in ${((Date.now() - began) / 1000).toFixed(1)} seconds, without reading time`);
 ok((await page.locator(".snippet .add").innerText()).includes("low < high"), "the first question changes <= to <");
 await answerAll(page, qs, 1, async (step) => { if (step === "reveal-1") ok((await page.locator(".reveal").innerText()).includes("The two differ only when the sides are equal"), "a wrong answer says why, not only what happened"); if (step === "question-1") await shot("11-any-question"); if (step === "reveal-1") await shot("12-any-reveal"); if (step === "question-3") await shot("13-any-which-calls"); });
 ok(await page.getByText("You predicted 2 of 3").isVisible(), "one wrong prediction scores 2 of 3");
 await page.getByRole("button", { name: "Take a new round" }).click();
-const again = await startClock(page);
+const again = await startClock(page, await roundFor(samples[0].code, samples[0].calls, qs.map((q) => q.id)));
 ok(again.every((q) => !qs.some((f) => f.id === q.id)), "the second round asks new questions");
 await page.getByRole("button", { name: "Leave this round" }).click();
 await page.getByRole("button", { name: "Back to the code" }).click();
 ok((await page.locator(".cm-content").innerText()).includes("binarySearch"), "the code is still there after leaving a round");
 
-for (const name of ["Bubble sort", "Exam grade"]) {
-  await page.getByRole("button", { name }).click();
+for (const sample of [samples[1], samples[2]]) {
+  await page.getByRole("button", { name: sample.name }).click();
   await ask();
-  await answerAll(page, await startClock(page));
-  ok(await page.getByRole("heading", { name: "Defended" }).isVisible(), `${name}: three right answers`);
+  await answerAll(page, await startClock(page, await roundFor(sample.code, sample.calls)));
+  ok(await page.getByRole("heading", { name: "Defended" }).isVisible(), `${sample.name}: three right answers`);
   await page.getByRole("button", { name: "Back to the code" }).click();
 }
 
@@ -63,7 +65,7 @@ ok((await box.getAttribute("autocapitalize")) === "off" && (await box.getAttribu
 const sizes = await tablet.evaluate(() => [".cm-content", ".anyform textarea"].map((s) => getComputedStyle(document.querySelector(s)).fontSize));
 ok(sizes.every((s) => s === "16px"), `on a touch screen the code boxes use 16px text (${sizes})`);
 await tablet.getByRole("button", { name: "Ask me three questions" }).click();
-await startClock(tablet);
+await startClock(tablet, []);
 await tablet.getByRole("button", { name: "Leave this round" }).click();
 await tablet.getByRole("button", { name: "Back to the code" }).click();
 ok((await box.inputValue()).includes(`size("hello")`) && (await tablet.locator(".cm-content").innerText()).includes('return "small"'), "curly quotes run, and the boxes show the plain ones");
@@ -82,7 +84,7 @@ const student = watch(await (await visitor()).newPage());
 await student.goto(href);
 ok(await student.getByRole("heading", { name: "Lab 4 <img" }).isVisible() && (await student.locator("main img").count()) === 0, "a title with HTML in it is shown as plain text");
 ok((await student.locator(".calls li").count()) === 4 && (await student.locator("main textarea").count()) === 0, "the student sees the calls and cannot change them");
-await setFile(student, "", `function binarySearch(list, target) {
+const studentCode = `function binarySearch(list, target) {
   let start = 0, end = list.length;
   while (start < end) {
     const middle = (start + end) >> 1;
@@ -90,9 +92,10 @@ await setFile(student, "", `function binarySearch(list, target) {
     else end = middle;
   }
   return list[start] === target ? start : -1;
-}`);
+}`;
+await setFile(student, "", studentCode);
 await student.getByRole("button", { name: "Ask me three questions" }).click();
-const other = await startClock(student);
+const other = await startClock(student, await roundFor(studentCode, samples[0].calls));
 ok(other.every((q) => !qs.some((f) => f.id === q.id && q.id.startsWith("value"))), "a different correct answer gets different questions");
 await answerAll(student, other);
 ok(await student.getByRole("heading", { name: "Defended" }).isVisible(), "the assignment can be defended");
