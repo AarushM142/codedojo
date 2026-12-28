@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PageProps } from "./index";
 import { currentAccount, onAccountChange, type Notice } from "../account";
 import { logOutHere, teacherEmail } from "./session";
@@ -12,10 +12,24 @@ export default function Settings(_props: PageProps) {
   const [leaving, setLeaving] = useState<SavedClass | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  // Where focus goes once the confirm panel closes: back to its button after Cancel.
+  const focusLeave = useRef<string | null>(null);
   const account = currentAccount();
   const classes = savedClasses();
 
   useEffect(() => onAccountChange(() => setChanged((n) => n + 1)), []);
+
+  // The focused button leaves the page with the confirm panel, so focus goes to a place that stays.
+  useEffect(() => {
+    if (leaving === null && focusLeave.current) {
+      document.getElementById(focusLeave.current)?.focus();
+      focusLeave.current = null;
+    }
+  }, [leaving]);
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   useEffect(() => {
     let live = true;
@@ -43,7 +57,7 @@ export default function Settings(_props: PageProps) {
   return (
     <main className="defend settings-page">
       <h1>Settings</h1>
-      {notice && <p role="status">{notice.text}</p>}
+      {notice && <p role="status" tabIndex={-1} ref={noticeRef}>{notice.text}</p>}
 
       {account.teacher && (
         <section className="account-panel" aria-labelledby="settings-teacher">
@@ -71,11 +85,11 @@ export default function Settings(_props: PageProps) {
                     </p>
                     <div className="actions-row">
                       <button type="button" className="primary" onClick={() => leave(saved)}>Yes, leave this class</button>
-                      <button type="button" onClick={() => setLeaving(null)}>Cancel</button>
+                      <button type="button" onClick={() => { focusLeave.current = `leave-${saved.classId}`; setLeaving(null); }}>Cancel</button>
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setLeaving(saved)}>Leave this class on this browser</button>
+                  <button type="button" id={`leave-${saved.classId}`} onClick={() => setLeaving(saved)}>Leave this class on this browser</button>
                 )}
               </li>
             ))}

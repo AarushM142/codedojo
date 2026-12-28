@@ -11,9 +11,16 @@ let client: Promise<SupabaseClient> | undefined;
  * A failed start is forgotten, so the next try starts again.
  */
 export function supabase(): Promise<SupabaseClient> {
-  client ??= call<Config>("GET", "/config").then((config) => createClient(config.supabaseUrl, config.supabasePublishableKey, {
-    auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
-  }));
+  client ??= call<Config>("GET", "/config").then((config) => {
+    const made = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+      auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+    });
+    // A sign-in that finishes after the page loaded (the code exchange) reaches the menu and the settings page at once.
+    made.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") announceAccount();
+    });
+    return made;
+  });
   client.catch(() => { client = undefined; });
   return client;
 }

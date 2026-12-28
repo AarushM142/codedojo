@@ -390,6 +390,67 @@ for (const width of [375, 768, 1440]) {
   await context.close();
 }
 
+// --- Settings for a student: the name and class, and leaving this browser. Cancel changes nothing. Leaving deletes this
+// browser's sign-in only, the same name then needs a return code, and a return code brings the student back.
+const LEAVER_RETURN = "H7KMP2QW9T";
+{
+  const { context, page } = await newPage(1440);
+  await openJoin(page, `#/join/${OPEN}`);
+  await fill(page, "Your name", "Leaver Lin");
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  await page.goto(`${url}#/class`);
+  await page.getByRole("heading", { name: `Class ${OPEN}` }).waitFor();
+  ok((await page.getByRole("link", { name: "Leave this class on this browser" }).getAttribute("href")) === "#/settings", "the class page links to Settings to leave this class");
+  await page.locator("header.top").screenshot({ path: join(SHOTS, "menu-1440-student.png") });
+  await page.getByRole("link", { name: "Leave this class on this browser" }).click();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.getByText(`You are signed in as Leaver Lin in Class ${OPEN} on this browser.`).waitFor();
+  ok((await page.locator("header.top nav").getByRole("link", { name: "Settings", exact: true }).getAttribute("aria-current")) === "page", "the Settings link is marked as the current page for a student");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await shot(page, "settings-375-student");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  ok((await page.getByRole("heading", { name: "Teacher" }).count()) === 0, "a student's settings have no teacher section");
+  await shot(page, "settings-1440-student");
+
+  await page.getByRole("button", { name: "Leave this class on this browser" }).click();
+  await page.getByText("you will need a return code from your teacher", { exact: false }).waitFor();
+  ok(await page.getByText("your work stays with your teacher", { exact: false }).isVisible(), "leaving says the work stays with the teacher");
+  ok(await page.getByText("its clock keeps running", { exact: false }).isVisible(), "leaving says the clock keeps running if a round is open");
+  await shot(page, "settings-1440-student-confirm");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  ok((await page.evaluate(() => JSON.parse(localStorage.getItem("code-dojo.class.v1")).classes.length)) === 1, "cancel leaves this browser's sign-in in place");
+  ok((await page.getByRole("button", { name: "Leave this class on this browser" }).count()) === 1, "after cancel the leave button is back and nothing is asked");
+  ok((await page.evaluate(() => document.activeElement?.textContent)) === "Leave this class on this browser", "after Cancel, focus returns to the Leave this class button");
+
+  await page.getByRole("button", { name: "Leave this class on this browser" }).click();
+  await page.getByRole("button", { name: "Yes, leave this class" }).click();
+  await page.getByText(`Your sign-in for Class ${OPEN} is deleted from this browser. Nothing on the server changed.`).waitFor();
+  ok((await page.evaluate(() => document.activeElement?.textContent)) === `Your sign-in for Class ${OPEN} is deleted from this browser. Nothing on the server changed.`, "after leaving, focus is on the status message");
+  ok((await page.evaluate(() => JSON.parse(localStorage.getItem("code-dojo.class.v1")).classes.length)) === 0, "confirming removes this browser's sign-in for the class");
+  ok((await count(`select count(*)::int as n from app.students where name = 'Leaver Lin'`)) === 1, "confirming changes nothing on the server: the student is still in the class");
+  ok((await page.locator("header.top nav").getByRole("link", { name: "Log in", exact: true }).count()) === 1, "with no class left on this browser, the menu offers Log in");
+  await shot(page, "menu-1440-student-left");
+
+  await page.goto(`${url}#/join/${OPEN}`);
+  await fill(page, "Your name", "Leaver Lin");
+  await submit(page);
+  await page.getByText("That name is already used in this class. Ask your instructor for a return code.").waitFor();
+  ok(true, "after leaving, the same name cannot join again without a return code");
+  const leaverId = (await pool.query(`select id from app.students where name = 'Leaver Lin'`)).rows[0].id;
+  await pool.query(
+    `insert into app.return_codes (student_id, code_hash, expires_at) values ($1, $2, now() + interval '10 minutes')`,
+    [leaverId, sha256(LEAVER_RETURN)],
+  );
+  await page.getByRole("button", { name: "I have a return code" }).click();
+  await fill(page, "Return code", LEAVER_RETURN.toLowerCase());
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  ok((await statusText(page)).includes("You stay signed in as Leaver Lin"), "a return code brings a student who left back on this browser");
+  ok((await count(`select count(*)::int as n from app.students where name = 'Leaver Lin'`)) === 1, "the return code brings back the same student, not a new one");
+  await context.close();
+}
+
 await grace.context.close();
 const unexpected = problems.filter((line) => !EXPECTED_REFUSAL.test(line));
 problems.splice(0, problems.length, ...unexpected);

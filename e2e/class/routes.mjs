@@ -1,8 +1,13 @@
 // Every class and library route opens with no console error, and the class pages load only when opened.
 // The join and student class routes are real pages now, so they are checked for what they show.
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ok, start } from "../lib.mjs";
 
 const { url, visitor, watch, end } = await start(4200);
+const SHOTS = process.env.SHOTS ?? join(tmpdir(), "codedojo-account-shots");
+mkdirSync(SHOTS, { recursive: true });
 const page = watch(await (await visitor()).newPage());
 // The teach pages ask the API for their sign-in settings. This test runs no API, so the settings are given here.
 await page.route("**/api/config", (route) => route.fulfill({ json: { supabaseUrl: "https://project.example.test", supabasePublishableKey: "sb_publishable_test", languages: ["js"] } }));
@@ -29,6 +34,30 @@ await page.goto(url);
 await page.getByRole("heading").first().waitFor();
 const before = new Set(await scripts());
 ok(!(await page.getByRole("link", { name: "Library" }).count()), "the library link is hidden while the library is not ready");
+// Nobody signed in: the menu offers Log in, and no Settings or Log out. The home page loads no Supabase client.
+const menu = page.locator("header.top nav");
+ok((await menu.getByRole("link", { name: "Log in", exact: true }).getAttribute("href")) === "#/teach", "signed out, the menu has a Log in link to #/teach");
+ok((await menu.getByRole("link", { name: "Settings", exact: true }).count()) === 0 && (await menu.getByRole("button", { name: "Log out" }).count()) === 0, "signed out, the menu has no Settings and no Log out");
+ok(![...before].some((s) => /\/session-/.test(s)), "the home page does not load the Supabase client");
+for (const width of [360, 375, 1440]) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto(url);
+  await page.getByRole("heading").first().waitFor();
+  ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, `signed out, the menu fits at ${width}px with no sideways scroll`);
+  const boxes = await menu.locator("a, button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+  ok(boxes.every((b) => b.height >= 44 && b.x >= 0 && b.x + b.width <= width), `signed out, every menu target is at least 44px high and inside ${width}px`);
+  await page.locator("header.top").screenshot({ path: join(SHOTS, `menu-${width}-nobody.png`) });
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+// #/settings with nobody signed in: the words and the two ways on.
+await page.goto(`${url}#/settings`);
+await page.getByRole("heading", { name: "Settings" }).waitFor();
+ok((await page.getByRole("heading", { name: "You are not signed in." }).count()) === 1, "#/settings with nobody signed in says You are not signed in.");
+ok((await page.locator("main").getByRole("link", { name: "Log in", exact: true }).getAttribute("href")) === "#/teach" && (await page.locator("main").getByRole("link", { name: "join a class" }).getAttribute("href")) === "#/join", "#/settings with nobody signed in links to log in and to join a class");
+await page.screenshot({ path: join(SHOTS, "settings-1440-nobody.png"), fullPage: true });
+await page.setViewportSize({ width: 375, height: 812 });
+await page.screenshot({ path: join(SHOTS, "settings-375-nobody.png"), fullPage: true });
+await page.setViewportSize({ width: 1440, height: 900 });
 // The header links reach the class area. Each is found by its role and exact name, and the page it opens is checked.
 for (const [name, route, words] of [["Practise", "#/practise", "Broken apps"], ["Teach a class", "#/teach", "Sign in to Code Dojo"], ["Join a class", "#/join", "Join your class"]]) {
   await page.goto(url);
