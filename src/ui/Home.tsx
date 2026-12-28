@@ -28,7 +28,7 @@ export function Home() {
         <p>Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
         <div className="go">
           <a className="pill" href="#/any">Defend any function</a>
-          <a className="more" href="#/practise">Practise with a broken app</a>
+          <a className="more" href="#/fix/saved">Start with a broken app</a>
         </div>
       </section>
 
