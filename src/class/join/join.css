@@ -1,0 +1,7 @@
+/* Styles for the join page and the student's class page. Uses the variables in src/styles.css. */
+.join-form{margin-top:1.4rem;display:grid;gap:1rem}
+.join-form label{display:grid;gap:.3rem;font-weight:650}
+.join-form input{font:inherit;padding:.6rem .7rem;border:1.5px solid var(--ink);background:#fff;max-width:28rem}
+.join-form .fine{margin:0}
+.join-code{font-family:var(--code);text-transform:uppercase;letter-spacing:.14em;max-width:12rem}
+.join-form .actions{padding:0;border:0}

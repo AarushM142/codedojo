@@ -1,10 +1,147 @@
-/** Stub until Lane A builds this page. */
-export default function Join() {
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { call, ApiFailure } from "../client";
+import type { Joined, Me } from "../api";
+import type { PageProps } from "../index";
+import { OpenAssignments } from "./ClassHome";
+import { browserId, forget, savedFor, saveJoin, type SavedClass } from "./student";
+import "./join.css";
+
+const NETWORK_MESSAGE = "We could not reach the server. Your name is still here. Press Join class again.";
+const NAME_MESSAGE = "Type your name, then press Join class.";
+const RETURN_MESSAGE = "Type the return code your instructor gave you.";
+
+interface Notice { tone: "alert" | "status"; text: string }
+
+/** The join page, `#/join` and `#/join/:code`. A student who joined before on this browser continues as the same student. */
+export default function Join({ segments }: PageProps) {
+  const [code, setCode] = useState(() => (segments[1] ?? "").toUpperCase().slice(0, 6));
+  const [name, setName] = useState("");
+  const [returnMode, setReturnMode] = useState(false);
+  const [returnCode, setReturnCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [joined, setJoined] = useState<SavedClass | null>(null);
+  const [warn, setWarn] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  // An error takes focus, so a keyboard or screen reader user hears it at once.
+  useEffect(() => {
+    if (notice?.tone === "alert") alertRef.current?.focus();
+  }, [notice]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const wanted = code.trim().toUpperCase();
+    // A return code names the student, so a saved sign-in is not used in that mode.
+    const before = returnMode ? undefined : savedFor(wanted);
+    if (!before && !returnMode && name.trim() === "") return setNotice({ tone: "alert", text: NAME_MESSAGE });
+    if (returnMode && returnCode.trim() === "") return setNotice({ tone: "alert", text: RETURN_MESSAGE });
+
+    setBusy(true);
+    setNotice({ tone: "status", text: "Joining..." });
+    try {
+      if (before) {
+        // Coming back on this browser: the saved token continues as the same student.
+        const me = await call<Me>("GET", "/me", { token: before.token });
+        setJoined(before);
+        setNotice({ tone: "status", text: `You have joined ${me.class.name}. You stay signed in as ${before.name} on this browser.` });
+        return;
+      }
+      const reply = returnMode
+        ? await call<Joined>("POST", "/join", { body: { browser: browserId(), returnCode: returnCode.trim() } })
+        : await call<Joined>("POST", "/join", { body: { browser: browserId(), joinCode: wanted, name: name.trim() } });
+      const entry: SavedClass = {
+        classId: reply.class.id,
+        className: reply.class.name,
+        studentId: reply.student.id,
+        name: reply.student.name,
+        code: wanted,
+        token: reply.token,
+      };
+      setWarn(!saveJoin(entry));
+      setJoined(entry);
+      setNotice({ tone: "status", text: `You have joined ${entry.className}. You stay signed in as ${entry.name} on this browser.` });
+    } catch (error) {
+      if (error instanceof ApiFailure && error.status === null) {
+        setNotice({ tone: "alert", text: NETWORK_MESSAGE });
+      } else if (before && error instanceof ApiFailure && error.code === "sign_in") {
+        forget(before.classId);
+        setNotice({ tone: "alert", text: "Your saved sign-in for this class no longer works. Type your name to join again." });
+      } else {
+        setNotice({ tone: "alert", text: error instanceof ApiFailure ? error.message : "Something went wrong. Try again." });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (joined) {
+    return (
+      <main className="defend">
+        <section className="patch">
+          <h1>Join your class</h1>
+        </section>
+        <p role="status">{notice?.text}</p>
+        {warn && <p className="compile" role="alert">This browser will not keep your sign-in. Keep this page open, or ask for a return code next time.</p>}
+        <h2>Your assignments</h2>
+        <OpenAssignments saved={joined} />
+      </main>
+    );
+  }
+
   return (
     <main className="defend">
-      <h1>Not ready yet</h1>
-      <p>This page is not ready yet.</p>
-      <p><a href="#/">Back to the practice apps</a></p>
+      <section className="patch">
+        <h1>Join your class</h1>
+        <p className="lede">Type the code your instructor gave you, then your name.</p>
+      </section>
+      <form className="join-form" onSubmit={submit} noValidate>
+        <p className="fine">We keep your name and a scrambled copy of the token that keeps you signed in. Your answers and their times are kept with your class. This browser keeps the class code you joined with. A wrong code is counted for 10 minutes, then deleted. No email or password is asked.</p>
+        {returnMode ? (
+          <label>
+            Return code
+            <input
+              className="join-code"
+              value={returnCode}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(e) => setReturnCode(e.target.value.toUpperCase())}
+              disabled={busy}
+            />
+          </label>
+        ) : (
+          <>
+            <label>
+              Class code
+              <input
+                className="join-code"
+                value={code}
+                maxLength={6}
+                autoComplete="off"
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                disabled={busy}
+              />
+            </label>
+            <label>
+              Your name
+              <input value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} disabled={busy} />
+            </label>
+          </>
+        )}
+        <div className="actions">
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? "Joining..." : returnMode ? "Continue" : "Join class"}
+          </button>
+          <button type="button" className="quiet" onClick={() => setReturnMode((on) => !on)} disabled={busy}>
+            {returnMode ? "I have a name, not a return code" : "I have a return code"}
+          </button>
+        </div>
+      </form>
+      {notice && (
+        notice.tone === "alert"
+          ? <div className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</div>
+          : <p role="status">{notice.text}</p>
+      )}
     </main>
   );
 }
