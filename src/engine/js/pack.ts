@@ -62,12 +62,12 @@ function evaluate(js: string, index: number, line: (name: string, text: string) 
 function watch<T>(run: () => T): [T, boolean] {
   let used = false;
   const undo: (() => void)[] = [];
-  const swap = (owner: any, key: string, value: any) => {
+  const swap = (owner: object, key: string, value: unknown) => {
     const own = Object.getOwnPropertyDescriptor(owner, key);
     try { Object.defineProperty(owner, key, { value, configurable: true, writable: true }); } catch { return; }
-    undo.push(() => (own ? Object.defineProperty(owner, key, own) : delete owner[key]));
+    undo.push(() => (own ? Object.defineProperty(owner, key, own) : Reflect.deleteProperty(owner, key)));
   };
-  const note = (f: any, self: any) => (...args: unknown[]) => { used = true; return f.apply(self, args); };
+  const note = <F extends (...args: never[]) => unknown>(f: F, self: object) => (...args: Parameters<F>): unknown => { used = true; return Reflect.apply(f, self, args); };
   swap(Math, "random", note(Math.random, Math));
   swap(performance, "now", note(performance.now, performance));
   if (globalThis.crypto) for (const k of ["getRandomValues", "randomUUID"] as const) swap(crypto, k, note(crypto[k], crypto));
