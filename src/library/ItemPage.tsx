@@ -13,13 +13,19 @@ const FILE = "code.ts";
 export function ItemPage({ item, back }: { item: LibraryItem; back: string }) {
   const state = useStore();
   const [going, setGoing] = useState(false);
+  const [spent, setSpent] = useState(false);
   const work = `lib ${item.id}`;
   const done = finished(state.any[work]?.rounds ?? []).length > 0;
 
   const ask = async (asked: string[]): Promise<Question[]> => {
     const r = await makeRound(browserExecutor, { lang: item.lang, code: item.code, calls: item.calls }, asked);
     if (r.kind === "full") return r.questions;
-    throw new Error(reasonText(r.kind === "none" ? r.reason : asked.length ? "used_up" : "too_simple", { calls: item.calls.length, fixedCalls: true }));
+    // The shared "used up" text says to change the code, which nobody can do with a library function.
+    if (asked.length) {
+      setSpent(true);
+      throw new Error("All the questions for this function are used up. Questions are never asked twice.");
+    }
+    throw new Error(reasonText(r.kind === "none" ? r.reason : "too_simple", { calls: item.calls.length, fixedCalls: true }));
   };
 
   /** Stored like a pasted function, so the round, the history and the handed-in file work the same way. */
@@ -39,7 +45,10 @@ export function ItemPage({ item, back }: { item: LibraryItem; back: string }) {
   if (going) return (
     <Round work={{ any: work }} files={{ [FILE]: item.code }} calls={item.calls} stars={false} title={item.title}
       lede={`${item.about} You have 90 seconds for each of the questions.`} build={ask}
-      back={<button onClick={() => setGoing(false)}>Back to the code</button>}
+      back={<>
+        <button onClick={() => setGoing(false)}>Back to the code</button>
+        {spent && <a className="button primary" href={back}>Choose another function</a>}
+      </>}
       after={<section className="lesson"><h2>The lesson</h2><p>{item.lesson}</p><p><a href={back}>Back to the library</a></p></section>} />
   );
 

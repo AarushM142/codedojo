@@ -101,10 +101,23 @@ async function judge(list: Candidate[], tests: TestDef[], limit: number): Promis
 
 interface Input { original: FileMap; current: FileMap; editable: string[]; tests: TestDef[]; probes: ProbeDef[] }
 
+/** What the checks showed for this copy of the code, after the sentence about the edit, if there is one. */
+function reason(j: Judged, undo: boolean, tests: TestDef[]): string[] {
+  const ran = `The checks were run with ${undo ? "this change of yours undone" : "the changed line"}.`;
+  const n = j.answer[0] === NONE ? 0 : j.answer.length;
+  // The first line of evidence is "name: message" for the first check in the answer.
+  const name = tests.find((t) => t.id === j.answer[0])?.name ?? "";
+  return [
+    ...(j.why ? [j.why] : []),
+    ...(n ? [`${ran} ${n === 1 ? "1 check" : `${n} checks`} failed.`, `${n === 1 ? "It was" : "The first was"} “${name}”: ${j.evidence[0].slice(name.length + 2).replace(/\.?$/, ".")}`]
+      : [ran, "Every check still passed, so none of them notices this difference."]),
+  ];
+}
+
 function asQuestion(j: Judged, tests: TestDef[]): Question {
   const undo = j.key.startsWith("undo:");
   return {
-    id: j.key, kind: undo ? "undo" : "change", file: j.file, snippet: j.snippet, mode: "multi", answer: j.answer, evidence: j.evidence, why: j.why ? [j.why] : undefined,
+    id: j.key, kind: undo ? "undo" : "change", file: j.file, snippet: j.snippet, mode: "multi", answer: j.answer, evidence: j.evidence, why: reason(j, undo, tests),
     options: [...tests.map((t) => ({ id: t.id, label: t.name })), { id: NONE, label: "None. Every check still passes" }],
     prompt: undo ? "Suppose this change of yours is undone. Which checks fail?" : "Suppose one line of your code becomes this. Which checks fail?",
   };
@@ -118,6 +131,7 @@ async function askProbe(current: FileMap, p: ProbeDef): Promise<Question> {
     id: `probe:${p.id}`, kind: "probe", prompt: p.prompt, mode: "single",
     snippet: (p.code ?? "").split("\n").filter(Boolean).map((text) => ({ type: "ctx", text })),
     options: choices.map((c) => ({ id: c, label: c })), answer: [result], evidence: [`Your code gave: ${result}`],
+    why: [`${p.code ? "The code above was run" : "The steps in the question were carried out"} against your code as it is, with nothing changed.`, `Result: ${result}. That is the right answer for your version.`],
   };
 }
 

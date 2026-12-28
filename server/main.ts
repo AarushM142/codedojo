@@ -4,17 +4,8 @@ import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { loadConfig } from "./config";
 import { createDb } from "./db";
-import type { Engine } from "./deps";
+import { createEngine } from "./engine";
 import { consoleLine } from "./log";
-
-/**
- * Until A5 adds server/engine.ts, no run can start: every call fails and /api/health says the runner is down.
- */
-const engine: Engine = {
-  explore: async () => { throw new Error("The code runner is not built yet."); },
-  makeRound: async () => { throw new Error("The code runner is not built yet."); },
-  healthy: async () => false,
-};
 
 const config = loadConfig(process.env);
 const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
@@ -25,7 +16,7 @@ const app = createApp(
   {
     db: createDb(pool),
     auth: createAuth(config.supabaseUrl),
-    engine,
+    engine: createEngine(),
     now: () => new Date(),
     config: {
       supabaseUrl: config.supabaseUrl,

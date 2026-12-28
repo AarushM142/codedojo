@@ -82,6 +82,32 @@ ok(!(await page.locator("body").innerText()).includes(other.lesson), "an interru
 await page.goto(`${url}#/library`);
 ok(!(await cards.filter({ hasText: other.title }).innerText()).includes("Finished"), "an interrupted round does not mark the item");
 
+// Used up: every question has been asked, so the page must not tell the visitor to change code they cannot change.
+const spent = library.find((i) => i.title === "Merge two sorted lists");
+const ids = [];
+for (;;) {
+  const next = await roundFor(spent.code, spent.calls, ids).catch(() => null);
+  if (!next) break;
+  ids.push(...next.map((q) => q.id));
+}
+await page.goto(`${url}#/library?level=3`);
+await page.evaluate(([i, ids]) => {
+  const state = JSON.parse(localStorage["code-dojo.v2"]);
+  const files = { "code.ts": i.code };
+  state.any[`lib ${i.id}`] = { title: i.title, calls: i.calls, files, rounds: [{ at: Date.now(), files, calls: i.calls, ids, answers: [] }] };
+  state.open = null;
+  localStorage["code-dojo.v2"] = JSON.stringify(state);
+}, [spent, ids]);
+await page.reload();
+await cards.getByRole("link", { name: spent.title }).click();
+await page.getByRole("button", { name: "Take a round" }).click();
+await page.getByRole("heading", { name: "No new round" }).waitFor();
+const said = await page.locator("main").innerText();
+ok(said.includes("questions for this function are used up") && !/change the code/i.test(said), "a used-up item says so, and does not ask for new code");
+await page.locator("main").getByRole("link", { name: "Choose another function" }).click();
+await cards.first().waitFor();
+ok((await page.getByLabel("Level").inputValue()) === "3", "and leads back to the library with the filters kept");
+
 await page.setViewportSize({ width: 375, height: 812 });
 for (const hash of ["#/library", `#/library/${item.id}`]) {
   await page.goto(url + hash);
