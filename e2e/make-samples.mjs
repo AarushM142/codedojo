@@ -1,7 +1,9 @@
 // Makes the made-up class in samples/ by using the app the way students would. Run `npm run build` first.
 // The code and the right answers are real. Names, choices, times and counts are invented.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { answerAll, downloaded, read, root, runChecks, setFile, start, startClock } from "./lib.mjs";
+import { answerAll, downloaded, engine, read, root, roundFor, runChecks, setFile, start, startClock } from "./lib.mjs";
+
+const { samples } = await engine();
 
 const { url, visitor, watch, end } = await start(4195);
 mkdirSync(`${root}samples`, { recursive: true });
@@ -36,9 +38,13 @@ for (const s of students) {
     await page.getByRole("button", { name: s.sample }).click();
     await page.getByRole("button", { name: "Ask me three questions" }).click();
   }
+  // Practice-any rounds are worked out here with the same engine, since the page does not send them back.
+  const sample = s.sample ? samples.find((x) => x.name === s.sample) : undefined, asked = [];
   for (const [i, wrong] of s.rounds.entries()) {
     if (i) await page.getByRole("button", { name: "Take a new round" }).click();
-    await answerAll(page, await startClock(page), wrong);
+    const qs = sample ? await roundFor(sample.code, sample.calls, asked) : undefined;
+    await answerAll(page, await startClock(page, qs), wrong);
+    if (qs) asked.push(...qs.map((q) => q.id));
   }
   await page.getByLabel("Your name").fill(`Sample student ${s.who}`);
   const proof = JSON.parse((await downloaded(page, /^Download my/)).text);

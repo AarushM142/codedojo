@@ -3,7 +3,8 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { suites } from "../challenges/suites";
 import type { FileMap, Question } from "../types";
-import { anyRebuild, anyRound } from "./anycode";
+import { Refusal, type ExecRequest } from "../engine/contract";
+import { jsPack } from "../engine/js/pack";
 import { buildRound, rebuild } from "./defence";
 import { compileAll, loader, runSuite } from "./harness";
 
@@ -11,10 +12,10 @@ export type Job =
   | { type: "preview"; files: FileMap }
   | { type: "suite"; challenge: string; files: FileMap }
   | { type: "round"; challenge: string; files: FileMap; original: FileMap; editable: string[]; asked: string[] }
-  | { type: "any"; code: string; calls: string[]; asked: string[] }
+  /** One request to the question engine. Each job has its own frame. */
+  | { type: "engine"; request: ExecRequest }
   /** Runs a student's file again: does the code pass, and what are the right answers? */
-  | { type: "recheck"; challenge: string; files: FileMap; original: FileMap; editable: string[]; ids: string[] }
-  | { type: "recheck-any"; code: string; calls: string[]; ids: string[] };
+  | { type: "recheck"; challenge: string; files: FileMap; original: FileMap; editable: string[]; ids: string[] };
 export interface Rechecked { passes: boolean; questions: (Question | null)[] }
 
 const send = (message: unknown) => parent.postMessage(message, "*");
@@ -35,9 +36,15 @@ function preview(files: FileMap) {
   }
 }
 
+async function engine(request: ExecRequest): Promise<unknown> {
+  if (request.lang !== "js") throw new Refusal("language_off", "Python is not available here yet.");
+  if (request.op === "prepare") return jsPack.prepare(request.code, request.calls);
+  if (request.op === "run") return jsPack.run(request.programs, request.calls);
+  return jsPack.trace(request.programs, request.calls, request.spots);
+}
+
 async function work(job: Exclude<Job, { type: "preview" }>): Promise<unknown> {
-  if (job.type === "any") return anyRound(job.code, job.calls, job.asked);
-  if (job.type === "recheck-any") return { passes: true, questions: anyRebuild(job.code, job.calls, job.ids) } satisfies Rechecked;
+  if (job.type === "engine") return engine(job.request);
   const { tests, probes } = suites[job.challenge];
   if (job.type === "suite") return runSuite(job.files, tests);
   const input = { original: job.original, current: job.files, editable: job.editable, tests, probes };
@@ -60,7 +67,7 @@ addEventListener("message", async (event) => {
     const result = await work(job);
     send({ type: "done", key, result });
   } catch (err) {
-    send({ type: "failed", key, message: show(err) });
+    send({ type: "failed", key, message: show(err), code: err instanceof Refusal ? err.code : undefined });
   }
 });
 send({ type: "ready" });

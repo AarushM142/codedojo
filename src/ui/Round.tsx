@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Answered, FileMap, Question } from "../types";
 import { downloadProof, proofOf } from "../proof";
 import { finished, getState, holdRound, openHere, putRounds, releaseRound, roundsOf, setState, startRound, useStore, type Work } from "../store";
-import { Snippet, Stars } from "./bits";
+import { Stars } from "./bits";
+import { Question as QuestionView } from "./Question";
 
 const LIMIT = 90;
 const label = (q: Question, id: string) => q.options.find((o) => o.id === id)?.label ?? id;
-const LEGEND = { undo: "Tick every check that would fail", change: "Tick every check that would fail", calls: "Tick every call that gives a different result", probe: "Choose one", value: "Choose one", plain: "Choose one" };
 
 /** Saves the student's work as a file for the instructor. */
 export function Handin({ work, button }: { work: Work; button: string }) {
@@ -46,7 +46,6 @@ export function Round({ work, files, calls, title, lede, stars, back, after, bui
   const [answers, setAnswers] = useState<Answered[]>([]);
   const [checked, setChecked] = useState(false);
   const deadline = useRef(0);
-  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -86,7 +85,6 @@ export function Round({ work, files, calls, title, lede, stars, back, after, bui
     if (!running) return;
     deadline.current = Date.now() + LIMIT * 1000;
     setLeft(LIMIT);
-    heading.current?.focus();
     const timer = setInterval(() => {
       const s = Math.ceil((deadline.current - Date.now()) / 1000);
       setLeft(Math.max(0, s));
@@ -160,43 +158,9 @@ export function Round({ work, files, calls, title, lede, stars, back, after, bui
 
   const last = answers.at(-1);
   return (
-    <main className="defend">
-      <div className="progress">
-        <span>Question {at + 1} of {questions!.length}</span>
-        <span className={left <= 15 && !checked ? "clock low" : "clock"} role="timer">{checked ? "Clock stopped" : `${left} seconds left`}</span>
-      </div>
-      <div className="stitch-timer" aria-hidden="true"><i style={{ width: `${(left / LIMIT) * 100}%` }} /></div>
-      <h1 ref={heading} tabIndex={-1}>{q.prompt}</h1>
-      {q.snippet.length > 0 && <Snippet lines={q.snippet} file={q.file} />}
-      <fieldset disabled={checked}>
-        <legend>{LEGEND[q.kind]}</legend>
-        {q.options.map((o) => {
-          const on = picked.includes(o.id), truth = checked && q.answer.includes(o.id);
-          return (
-            <label key={o.id} className={`option${on ? " on" : ""}${truth ? " truth" : ""}${checked && on && !truth ? " wrong" : ""}`}>
-              <input type={q.mode === "multi" ? "checkbox" : "radio"} name={q.id} checked={on}
-                onChange={() => setPicked(q.mode === "single" || o.id === "none" ? (on ? [] : [o.id]) : on ? picked.filter((p) => p !== o.id) : [...picked.filter((p) => p !== "none"), o.id])} />
-              <span className={["value", "plain", "calls"].includes(q.kind) ? "code" : undefined}>{o.label}</span>
-              {truth && <b>{q.kind === "calls" ? "Changes" : q.mode === "multi" && o.id !== "none" ? "Fails" : "This happened"}</b>}
-              {checked && on && !truth && <b>Did not happen</b>}
-            </label>
-          );
-        })}
-      </fieldset>
-      {!checked && (
-        <div className="buttons">
-          <button className="primary" disabled={!picked.length} onClick={() => submit(false)}>Lock in my prediction</button>
-          <button className="quiet" onClick={again}>Leave this round</button>
-        </div>
-      )}
-      {checked && last && (
-        <div className={last.right ? "patch reveal whole" : "patch reveal"} role="status">
-          <h2>{last.right ? "You called it" : last.timedOut ? "Time ran out" : "Not what happened"}</h2>
-          <ul>{q.evidence.map((e) => <li key={e}>{e}</li>)}</ul>
-          {q.why && <><h3>Why</h3>{q.why.map((w) => <p key={w}>{w}</p>)}</>}
-          <button className="primary" onClick={() => { setAt(at + 1); setPicked([]); setChecked(false); }}>{at + 1 < questions!.length ? "Next question" : "See the result"}</button>
-        </div>
-      )}
-    </main>
+    <QuestionView question={q} index={at} size={questions!.length} secondsLeft={left} picked={picked} onPick={setPicked}
+      onLock={() => submit(false)} onLeave={again}
+      onNext={() => { setAt(at + 1); setPicked([]); setChecked(false); }}
+      reveal={checked && last ? { answer: q.answer, right: last.right, timedOut: last.timedOut, evidence: q.evidence, why: q.why ?? [] } : null} />
   );
 }
