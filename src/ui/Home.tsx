@@ -25,7 +25,6 @@ export function Home() {
       <section className="intro" aria-labelledby="hero-title">
         <h1 id="hero-title">Your code is the examiner</h1>
         <p className="lede">Paste any function. We change one line, you predict what happens, and your own code marks the answer.</p>
-        <p>Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
         <div className="go">
           <a className="pill" href="#/any">Defend any function</a>
           <a className="more" href="#/fix/saved">Start with a broken app</a>
