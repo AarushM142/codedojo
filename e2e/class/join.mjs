@@ -72,11 +72,19 @@ const { url, visitor, watch, end, problems } = await start(APP_PORT);
 const EXPECTED_REFUSAL = /Failed to load resource: the server responded with a status of (400|401|404|409|410|429)/;
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 const alertText = (page) => page.locator('[role="alert"]').first().innerText();
-const statusText = (page) => page.locator('[role="status"]').last().innerText();
+// The join's own status line. The class list below it may also be a status while it loads, so this names the line.
+const statusText = (page) => page.locator('p[role="status"]', { hasText: "You have joined" }).first().innerText();
 const count = async (sql, values) => (await pool.query(sql, values)).rows[0].n;
 
 async function newPage(width = 1440, options = {}) {
   const context = await visitor({ viewport: { width, height: 900 }, ...options });
+  // SLOW_ME=1 holds every class list back for 1.5 seconds, as a slow machine does, to show timing faults.
+  if (process.env.SLOW_ME) {
+    await context.route("**/api/me", async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+  }
   const page = watch(await context.newPage());
   return { context, page };
 }
