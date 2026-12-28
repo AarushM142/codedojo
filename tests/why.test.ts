@@ -41,26 +41,33 @@ describe("the reason after an answer", () => {
     const step = (text: string) => ({ name: "1.1", text });
     expect(whyPlain("f(1)", [step("const a = n;"), step("return a;")])).toEqual([
       "Nothing was changed for this question. The answer is what your own code did when it was run.",
-      "For f(1), the last statement it started was “return a”.",
+      "For f(1), the last statement it started begins “return a”.",
     ]);
-    expect(whyPlain("f(1)", Array.from({ length: 5000 }, () => step("n++;")))[1]).toBe("For f(1), it started too many statements to follow to the end.");
-    expect(whyPlain("f(1)", [step("n++")])[1]).toBe("For f(1), the last statement it started was “n++”.");
+    expect(whyPlain("f(1)", Array.from({ length: 5000 }, () => step("n++;")))[1]).toBe("Running your code for f(1) took too many statements to follow to the end.");
+    expect(whyPlain("f(1)", [step("n++")])[1]).toBe("For f(1), the last statement it started begins “n++”.");
     expect(whyPlain("f(1)", [])).toEqual([]);
   });
   it.each([
     ["an exported function", "export function double(n) {\n  return n * 2;\n}", "double(3)", "return n * 2"],
     ["an arrow function", "const double = (n) => n * 2;", "double(3)", "n * 2"],
-    ["a returned object", "function box(n) {\n  return {\n    n,\n  };\n}", "box(1)", "return {…"],
-    ["a returned list", "function box(n) {\n  return [\n    n,\n  ];\n}", "box(1)", "return […"],
-    ["an object built over lines", "function box(n) {\n  const x = {\n    n,\n  };\n}", "box(1)", "const x = {…"],
+    ["a returned object", "function box(n) {\n  return {\n    n,\n  };\n}", "box(1)", "return {"],
+    ["a returned list", "function box(n) {\n  return [\n    n,\n  ];\n}", "box(1)", "return ["],
+    ["an object built over lines", "function box(n) {\n  const x = {\n    n,\n  };\n}", "box(1)", "const x = {"],
+    ["a chain split over lines", "function cut(text) {\n  return text\n    .slice(1);\n}", 'cut("ab")', "return text"],
+    ["a ternary split over lines", "function sign(n) {\n  return n > 0\n    ? 1\n    : -1;\n}", "sign(2)", "return n > 0"],
   ])("unchanged code, %s: quotes the last statement of the run", async (_, code, call, last) => {
     const [own] = await jsPack.trace([code], [call], [{ program: 0, call: 0 }]);
-    expect(whyPlain(call, own)[1]).toBe(`For ${call}, the last statement it started was “${last}”.`);
+    expect(whyPlain(call, own)[1]).toBe(`For ${call}, the last statement it started begins “${last}”.`);
+  });
+  it("unchanged code after a long setup loop: does not blame the call", async () => {
+    const code = "let t = 0;\nfor (let i = 0; i < 6000; i++) t += i;\nfunction near(n) {\n  return n;\n}";
+    const [own] = await jsPack.trace([code], ["near(5)"], [{ program: 0, call: 0 }]);
+    expect(whyPlain("near(5)", own)[1]).toBe("Running your code for near(5) took too many statements to follow to the end.");
   });
   it("binary search: the unchanged-code question is explained from its own run", async () => {
     const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "plain")!;
     const call = q.id.slice("plain:".length);
-    expect(q.why![1].startsWith(`For ${call}, the last statement it started was “return `)).toBe(true);
+    expect(q.why![1].startsWith(`For ${call}, the last statement it started begins “return `)).toBe(true);
   });
   it("sees two runs part inside one line", () => {
     const code = "function f(a, b) {\n  const n = a * 2;\n  if (n < b) return n; else return b;\n}";
