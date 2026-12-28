@@ -2,29 +2,31 @@ import { useState } from "react";
 import { Tiles } from "./Tiles";
 import { Stars } from "./bits";
 
-// The example question runs the changed search in the page, so its answer is real.
-const example = [1, 3, 5, 7];
-function findsLast(strict: boolean) {
+// The example runs the changed search in the page, so its answer and its trace are real.
+const example = [3, 8, 12, 19, 24, 31, 37, 42];
+function trace(strict: boolean) {
+  const visited: number[] = [];
   let low = 0;
   let high = example.length - 1;
   const target = example[high];
   while (strict ? low < high : low <= high) {
     const mid = Math.floor((low + high) / 2);
-    if (example[mid] === target) return true;
+    visited.push(mid);
+    if (example[mid] === target) return { visited, found: true };
     if (example[mid] < target) low = mid + 1;
     else high = mid - 1;
   }
-  return false;
+  return { visited, found: false };
 }
-const answer = findsLast(true) ? "Yes" : "No";
+const run = trace(true);
 
 export function Home() {
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<"yes" | "no" | null>(null);
   return (
     <main className="home">
-      <section className="intro" aria-labelledby="hero-title">
+      <section className="hero" aria-labelledby="hero-title">
         <h1 id="hero-title">Your code is the examiner</h1>
-        <p className="lede">Paste any function. We change one line, you predict what happens, and your own code marks the answer.</p>
+        <p className="lead">Paste any function. We change one line, you predict what happens, and your own code marks the answer.</p>
         <div className="go">
           <a className="pill" href="#/any">Defend any function</a>
           <a className="more" href="#/fix/saved">Start with a broken app</a>
@@ -33,22 +35,31 @@ export function Home() {
 
       <section className="quiz" aria-labelledby="quiz-title">
         <div className="stage">
-          <pre className="code" aria-label="A binary search, with one line changed">
-            <span className="line">{"while (low <"}<span className="gone" aria-hidden="true">=</span>{" high) {"}</span>
-            <span className="line">{"  const mid = Math.floor((low + high) / 2);"}</span>
-          </pre>
+          <div className="code" role="img" aria-label="Code. let high = list.length - 1; The next line, while (low <= high), becomes while (low < high). Then const mid = Math.floor((low + high) / 2);">
+            <p>let high = list.length - 1;</p>
+            <p className="line">while (low <span className="op">&lt;<span className="gone" aria-hidden="true">=</span></span> high) {"{"}</p>
+            <p>  const mid = Math.floor((low + high) / 2);</p>
+          </div>
         </div>
         <h2 id="quiz-title">One line of your search changes. Does it still find the last item?</h2>
         <div className="answers" role="group" aria-label="Your answer">
-          {["Yes", "No"].map((a) => (
-            <button key={a} type="button" aria-pressed={picked === a} onClick={() => setPicked(a)}>{a}</button>
-          ))}
+          <button type="button" aria-pressed={picked === "yes"} onClick={() => setPicked("yes")}>Yes, it still finds it</button>
+          <button type="button" aria-pressed={picked === "no"} onClick={() => setPicked("no")}>No, it misses the last item</button>
         </div>
-        <p className="said" aria-live="polite">
-          {picked === null ? "" : picked === answer
-            ? <><b>Right.</b> With {"<"} the loop stops before it checks the last item.</>
-            : <><b>Not quite.</b> Run it in your head: the loop stops before it checks the last item.</>}
-        </p>
+        <ol className="items" aria-label="The items the changed search checks">
+          {example.map((v, i) => {
+            const seen = picked !== null && run.visited.includes(i);
+            const last = i === example.length - 1;
+            return <li key={v} className={last ? "missed" : seen ? "seen" : undefined}>{v}</li>;
+          })}
+        </ol>
+        {picked !== null && (
+          <p className="said" aria-live="polite">
+            <b>{(picked === "no") === !run.found ? "Correct." : "Not this time."}</b>{" "}
+            The loop now stops when low and high meet, so the last item is never checked.
+          </p>
+        )}
+        <p className="note">An example of what you are asked. Yours will use the code you wrote.</p>
         <p className="note">Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
       </section>
 
@@ -68,7 +79,8 @@ export function Home() {
 
       <section className="class" aria-labelledby="class-title">
         <div className="box">
-          <h2 id="class-title">Working with a class?</h2>
+          <h2 id="class-title">For a class</h2>
+          <p className="lead">Students join with a class code and their name. You see who can explain the code they handed in.</p>
           <div className="go">
             <a className="pill" href="#/join">Join a class</a>
             <a className="pill" href="#/teach">Teach a class</a>
