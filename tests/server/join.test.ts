@@ -61,7 +61,7 @@ function from(address: string) {
   return { incoming: { socket: { remoteAddress: address, remotePort: 1, remoteFamily: "IPv4" } } };
 }
 
-function postJoin(app: App, body: unknown, address = randomAddress(), headers: Record<string, string> = {}) {
+async function postJoin(app: App, body: unknown, address = randomAddress(), headers: Record<string, string> = {}) {
   return app.request(
     "/api/join",
     {
@@ -359,6 +359,48 @@ describe("guessing limits (AC-2.5)", () => {
       "x-forwarded-for": "10.9.9.9",
     });
     expect(res.status).toBe(429);
+  });
+});
+
+describe("limits hold when requests arrive together (AC-2.5)", () => {
+  it("lets one browser make only 10 wrong tries when 30 arrive at the same moment", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    await seedClass();
+    const browser = browserId();
+    const statuses = await Promise.all(
+      Array.from({ length: 30 }, (_, i) =>
+        postJoin(app, { browser, joinCode: "RACE" + String(i).padStart(2, "0"), name: "Racer" }).then((r) => r.status),
+      ),
+    );
+    expect(statuses.filter((s) => s === 404)).toHaveLength(10);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(20);
+  });
+
+  it("lets one address make only 100 wrong tries when 150 arrive at the same moment", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const address = randomAddress();
+    const statuses = await Promise.all(
+      Array.from({ length: 150 }, (_, i) =>
+        postJoin(app, { browser: browserId(), joinCode: "ADDR" + String(i).padStart(2, "0"), name: "Racer" }, address).then((r) => r.status),
+      ),
+    );
+    expect(statuses.filter((s) => s === 404)).toHaveLength(100);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(50);
+  });
+
+  it("still lets 40 honest students join at the same moment from one address", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const address = randomAddress();
+    const statuses = await Promise.all(
+      Array.from({ length: 40 }, (_, i) =>
+        postJoin(app, { browser: browserId(), joinCode: cls.code, name: "Honest " + i }, address).then((r) => r.status),
+      ),
+    );
+    expect(statuses.every((s) => s === 201)).toBe(true);
   });
 });
 

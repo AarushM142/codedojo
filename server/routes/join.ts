@@ -69,6 +69,11 @@ function nameKey(name: string): string {
   return name.normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
 }
 
+/** A wrong code or return code. Returned so that its wrong try is committed, then reported. */
+interface Refused { code: "wrong_code" | "bad_return_code"; message: string }
+const refused = (code: Refused["code"], message: string): Refused => ({ code, message });
+const isRefused = (value: Joined | Refused): value is Refused => "code" in value;
+
 const RETURN_CODE_REFUSED = "That return code is not valid. It may have expired or been used. Ask your instructor for a new one.";
 
 /** The join and `me` routes. Nothing here stores a token or a return code in clear. */
@@ -92,28 +97,30 @@ export function joinRoutes(deps: Deps) {
 
     const at = deps.now();
     const address = addressOf(c, deps.config.trustProxy);
-    await sweepMisses(deps.db, at);
-    // Checked before the code is looked at, so a browser that is already over the limit learns nothing about the code.
-    const [counts] = await deps.db.query<{ browser: number; address: number }>(
-      `select count(*) filter (where kind = 'browser' and who = $1)::int as browser,
-              count(*) filter (where kind = 'address' and who = $2)::int as address
-         from app.join_misses where at > $3`,
-      [input.browser, address, new Date(at.getTime() - WINDOW_MS)],
-    );
-    if (counts.browser >= BROWSER_LIMIT || counts.address >= ADDRESS_LIMIT) {
-      fail("too_many_tries", "Too many tries. Wait 10 minutes, then try again.", RETRY_SECONDS);
-    }
+    // One transaction: the count, the wrong try and the join are decided together. The two locks are always taken
+    // in the same order (browser, then address), so two requests cannot wait on each other.
+    const outcome = await deps.db.tx(async (db): Promise<Joined | Refused> => {
+      await db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`join:browser:${input.browser}`]);
+      await db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`join:address:${address}`]);
+      await db.query(`delete from app.join_misses where at <= $1`, [new Date(at.getTime() - WINDOW_MS)]);
+      // Checked before the code is looked at, so a browser that is already over the limit learns nothing about the code.
+      const [counts] = await db.query<{ browser: number; address: number }>(
+        `select count(*) filter (where kind = 'browser' and who = $1)::int as browser,
+                count(*) filter (where kind = 'address' and who = $2)::int as address
+           from app.join_misses where at > $3`,
+        [input.browser, address, new Date(at.getTime() - WINDOW_MS)],
+      );
+      if (counts.browser >= BROWSER_LIMIT || counts.address >= ADDRESS_LIMIT) {
+        fail("too_many_tries", "Too many tries. Wait 10 minutes, then try again.", RETRY_SECONDS);
+      }
 
-    const recordMiss = async (): Promise<void> => {
-      await deps.db.query(
+      // A refused code is returned, not thrown, so the transaction commits the wrong try.
+      const recordMiss = () => db.query(
         `insert into app.join_misses (kind, who, at) values ('browser', $1, $3), ('address', $2, $3)`,
         [input.browser, address, at],
       );
-    };
 
-    if (input.returnCode !== undefined) {
-      // A refused code is returned, not thrown, so the transaction commits the wrong try.
-      const outcome = await deps.db.tx(async (db): Promise<Joined | "refused"> => {
+      if (input.returnCode !== undefined) {
         const [found] = await db.query<{
           student_id: string; name: string; class_id: string; class_name: string; archived: boolean; used: boolean; expired: boolean;
         }>(
@@ -125,7 +132,10 @@ export function joinRoutes(deps: Deps) {
             where r.code_hash = $1`,
           [hashSecret(input.returnCode!.trim().toUpperCase()), at],
         );
-        if (!found || found.used || found.expired) return "refused";
+        if (!found || found.used || found.expired) {
+          await recordMiss();
+          return refused("bad_return_code", RETURN_CODE_REFUSED);
+        }
         if (found.archived) fail("class_archived", "This class is archived. Ask your instructor.");
         const [used] = await db.query<{ student_id: string }>(
           `update app.return_codes set used_at = $2
@@ -133,7 +143,10 @@ export function joinRoutes(deps: Deps) {
            returning student_id`,
           [found.student_id, at],
         );
-        if (!used) return "refused";
+        if (!used) {
+          await recordMiss();
+          return refused("bad_return_code", RETURN_CODE_REFUSED);
+        }
         // A new token replaces the old one, so the device that had it is signed out.
         const token = newToken();
         await db.query(`update app.students set token_hash = $2 where id = $1`, [found.student_id, hashSecret(token)]);
@@ -142,40 +155,35 @@ export function joinRoutes(deps: Deps) {
           student: { id: found.student_id, name: found.name },
           class: { id: found.class_id, name: found.class_name },
         };
-      });
-      if (outcome === "refused") {
-        await recordMiss();
-        fail("bad_return_code", RETURN_CODE_REFUSED);
       }
-      return c.json(outcome, 201);
-    }
 
-    const code = input.joinCode!.trim().toUpperCase();
-    const [cls] = await deps.db.query<{ id: string; name: string; archived: boolean }>(
-      `select id, name, archived_at is not null as archived from app.classes where join_code = $1`,
-      [code],
-    );
-    if (!cls) {
-      await recordMiss();
-      fail("wrong_code", "That code does not match a class. Check it with your instructor.");
-    }
-    if (cls.archived) fail("class_archived", "This class is archived. Ask your instructor.");
+      const code = input.joinCode!.trim().toUpperCase();
+      const [cls] = await db.query<{ id: string; name: string; archived: boolean }>(
+        `select id, name, archived_at is not null as archived from app.classes where join_code = $1`,
+        [code],
+      );
+      if (!cls) {
+        await recordMiss();
+        return refused("wrong_code", "That code does not match a class. Check it with your instructor.");
+      }
+      if (cls.archived) fail("class_archived", "This class is archived. Ask your instructor.");
 
-    const token = newToken();
-    const name = input.name!;
-    // The unique key on (class, name) decides a race: the second insert gets no row back.
-    const [student] = await deps.db.query<{ id: string }>(
-      `insert into app.students (class_id, name, name_key, token_hash, created_at)
-       values ($1, $2, $3, $4, $5)
-       on conflict (class_id, name_key) do nothing
-       returning id`,
-      [cls.id, name, nameKey(name), hashSecret(token), at],
-    );
-    if (!student) {
-      fail("name_taken", "That name is already used in this class. Ask your instructor for a return code.");
-    }
-    const joined: Joined = { token, student: { id: student.id, name }, class: { id: cls.id, name: cls.name } };
-    return c.json(joined, 201);
+      const token = newToken();
+      const name = input.name!;
+      const [student] = await db.query<{ id: string }>(
+        `insert into app.students (class_id, name, name_key, token_hash, created_at)
+         values ($1, $2, $3, $4, $5)
+         on conflict (class_id, name_key) do nothing
+         returning id`,
+        [cls.id, name, nameKey(name), hashSecret(token), at],
+      );
+      if (!student) {
+        fail("name_taken", "That name is already used in this class. Ask your instructor for a return code.");
+      }
+      return { token, student: { id: student.id, name }, class: { id: cls.id, name: cls.name } };
+    });
+    if (isRefused(outcome)) fail(outcome.code, outcome.message);
+    return c.json(outcome, 201);
   });
 
   app.get("/me", requireStudent(deps.db), async (c) => {

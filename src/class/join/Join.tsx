@@ -6,7 +6,8 @@ import { OpenAssignments } from "./ClassHome";
 import { browserId, forget, savedFor, saveJoin, type SavedClass } from "./student";
 import "./join.css";
 
-const NETWORK_MESSAGE = "We could not reach the server. Your name is still here. Press Join class again.";
+// The join may have been saved before the reply was lost. A retry then finds the name taken, so the message says what to do.
+const NETWORK_MESSAGE = "We could not reach the server. Press Join class again. If it then says your name is taken, ask your instructor for a return code.";
 const NAME_MESSAGE = "Type your name, then press Join class.";
 const RETURN_MESSAGE = "Type the return code your instructor gave you.";
 
@@ -96,7 +97,7 @@ export default function Join({ segments }: PageProps) {
         <p className="lede">Type the code your instructor gave you, then your name.</p>
       </section>
       <form className="join-form" onSubmit={submit} noValidate>
-        <p className="fine">We keep your name and a scrambled copy of the token that keeps you signed in. Your answers and their times are kept with your class. This browser keeps the class code you joined with. A wrong code is counted for 10 minutes, then deleted. No email or password is asked.</p>
+        <p className="fine">We keep your name and a scrambled copy of the token that keeps you signed in. Your answers and their times are kept with your class. This browser keeps the class code you joined with. After a wrong code, a browser id and your network address are held for 10 minutes, then deleted. No email or password is asked.</p>
         {returnMode ? (
           <label>
             Return code

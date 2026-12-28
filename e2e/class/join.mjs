@@ -32,6 +32,7 @@ await migrate(pool);
 
 const OPEN = "ABCDE2";
 const ARCHIVED = "ARCHV2";
+const EMPTY = "EMPTY2";
 const RETURN = "K7M2P9QX4R";
 const insertClass = async (code, archived = false) => (await pool.query(
   `insert into app.classes (owner_id, name, join_code, archived_at) values (gen_random_uuid(), $1, $2, $3) returning id`,
@@ -39,6 +40,7 @@ const insertClass = async (code, archived = false) => (await pool.query(
 )).rows[0].id;
 const classId = await insertClass(OPEN);
 await insertClass(ARCHIVED, true);
+await insertClass(EMPTY);
 await pool.query(`insert into app.assignments (class_id, title, lang, calls) values ($1, 'Open sums', 'js', '{"sum([1, 2])","sum([])"}')`, [classId]);
 await pool.query(
   `insert into app.assignments (class_id, title, lang, calls, closes_at) values ($1, 'Closed sums', 'js', '{"sum([1, 2])","sum([])"}', now() - interval '1 day')`,
@@ -86,6 +88,7 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
   const nameBox = await page.getByLabel("Your name", { exact: true }).boundingBox();
   ok(noteBox && nameBox && noteBox.y < nameBox.y, "the storage note is shown above the name field, before a name is typed");
   ok((await note.innerText()).includes("No email or password is asked."), "the note says no email or password is asked");
+  ok((await note.innerText()).includes("After a wrong code, a browser id and your network address are held for 10 minutes, then deleted."), "the note says what a wrong code holds, and for how long");
   ok(await page.getByRole("button", { name: "I have a return code" }).isVisible(), "the return-code link is shown");
   await shot(page, "join-1440-empty");
 
@@ -126,7 +129,7 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
 }
 
 // --- The page's states at the phone and tablet widths: empty, then loading while the join is sent.
-for (const width of [375, 768]) {
+for (const width of [375, 768, 1440]) {
   const { context, page } = await newPage(width);
   await openJoin(page);
   await shot(page, `join-${width}-empty`);
@@ -140,6 +143,7 @@ for (const width of [375, 768]) {
   await page.getByRole("button", { name: "Joining..." }).waitFor();
   await shot(page, `join-${width}-loading`);
   await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  await shot(page, `join-${width}-joined`);
   await page.unroute("**/api/join");
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `no page scrolls sideways at ${width} pixels`);
   await context.close();
@@ -188,7 +192,7 @@ ok(true, "the class page lists the open assignments for this browser");
   await fill(page, "Class code", OPEN);
   await fill(page, "Your name", "Katherine Johnson");
   await submit(page);
-  await page.getByText("We could not reach the server. Your name is still here. Press Join class again.").waitFor();
+  await page.getByText("We could not reach the server. Press Join class again. If it then says your name is taken, ask your instructor for a return code.").waitFor();
   ok((await page.getByLabel("Your name", { exact: true }).inputValue()) === "Katherine Johnson", "a dropped connection keeps the name typed");
   // The browser logs the request we aborted on purpose. Only that line is set aside.
   for (let i = problems.length - 1; i >= logged; i--) if (problems[i].includes("net::ERR_FAILED")) problems.splice(i, 1);
@@ -259,6 +263,50 @@ ok(true, "the class page lists the open assignments for this browser");
   await page.getByText("Too many tries. Wait 10 minutes, then try again.").waitFor();
   ok(true, "after 10 wrong tries from one browser, the right code is refused with a plain message");
   await shot(page, "join-1440-too-many");
+  await context.close();
+}
+
+// --- The join page's error state at the tablet and desktop widths.
+for (const width of [768, 1440]) {
+  const { context, page } = await newPage(width);
+  const logged = problems.length;
+  await page.route("**/api/join", (route) => route.abort());
+  await openJoin(page);
+  await fill(page, "Class code", OPEN);
+  await fill(page, "Your name", `Error ${width}`);
+  await submit(page);
+  await page.getByText("We could not reach the server.", { exact: false }).waitFor();
+  await shot(page, `join-${width}-error`);
+  for (let i = problems.length - 1; i >= logged; i--) if (problems[i].includes("net::ERR_FAILED")) problems.splice(i, 1);
+  await context.close();
+}
+
+// --- The class home at each width: error, loading, then empty (a class with no assignments yet).
+for (const width of [375, 768, 1440]) {
+  const { context, page } = await newPage(width);
+  await openJoin(page);
+  await fill(page, "Class code", EMPTY);
+  await fill(page, "Your name", `Class ${width}`);
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  const logged = problems.length;
+  await page.route("**/api/me", (route) => route.abort());
+  await page.goto(`${url}#/class`);
+  await page.getByText("Your assignments did not load. Check your connection.").waitFor();
+  await shot(page, `class-${width}-error`);
+  for (let i = problems.length - 1; i >= logged; i--) if (problems[i].includes("net::ERR_FAILED")) problems.splice(i, 1);
+  await page.unroute("**/api/me");
+  await page.route("**/api/me", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByText("Loading your assignments...").waitFor();
+  await shot(page, `class-${width}-loading`);
+  await page.getByText("No assignments are open yet.").waitFor();
+  await page.unroute("**/api/me");
+  await shot(page, `class-${width}-empty`);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `no page scrolls sideways on the class page at ${width} pixels`);
   await context.close();
 }
 
