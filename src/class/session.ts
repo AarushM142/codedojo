@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthApiError, type SupabaseClient } from "@supabase/supabase-js";
 import { ApiFailure, call } from "./client";
 import type { Config } from "./api";
 import { announceAccount, sayOnNextPage, teacherStored } from "../account";
@@ -105,9 +105,14 @@ export async function teacherCall<T>(method: "GET" | "POST" | "PATCH" | "DELETE"
     return await call<T>(method, path, { token, body });
   } catch (error) {
     if (!(error instanceof ApiFailure) || error.code !== "sign_in") throw error;
-    // The API refused the session, so Supabase is asked for a new one. If it is dead, the client removes it and the menu
-    // corrects itself. If Supabase cannot be reached, the session is kept: a short loss of connection signs nobody out.
-    const { data } = await (await supabase()).auth.refreshSession();
+    // The API refused the session, so Supabase is asked for a new one. If Supabase says it is dead, it is removed here,
+    // because the client keeps it until it expires, and the menu corrects itself. If Supabase cannot be reached or is
+    // busy, the session is kept: a short loss of connection signs nobody out.
+    const { data, error: refused } = await (await supabase()).auth.refreshSession();
+    if (isAuthApiError(refused) && refused.status < 500 && refused.status !== 429) {
+      forgetStoredSession();
+      announceAccount();
+    }
     if (!data.session) throw error;
     return call<T>(method, path, { token: data.session.access_token, body });
   }
