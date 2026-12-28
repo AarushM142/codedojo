@@ -1,68 +1,80 @@
-import { challenges } from "../challenges";
-import { useStore } from "../store";
-import { Snippet, Stars } from "./bits";
+import { useState } from "react";
+import { Tiles } from "./Tiles";
+import { Stars } from "./bits";
+
+// The example question runs the changed search in the page, so its answer is real.
+const example = [1, 3, 5, 7];
+function findsLast(strict: boolean) {
+  let low = 0;
+  let high = example.length - 1;
+  const target = example[high];
+  while (strict ? low < high : low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (example[mid] === target) return true;
+    if (example[mid] < target) low = mid + 1;
+    else high = mid - 1;
+  }
+  return false;
+}
+const answer = findsLast(true) ? "Yes" : "No";
 
 export function Home() {
-  const state = useStore();
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <main className="home">
-      <section className="intro">
-        <div>
-          <h1>Your code is the examiner</h1>
-          <p className="lede">
-            Paste any function. We change one line, you predict what happens, and your own code marks the answer.
-          </p>
-          <p>Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
-          <div className="buttons">
-            <a className="button primary" href="#/any">Defend any function</a>
-            <a className="button" href="#/fix/saved">Start with a broken app</a>
-          </div>
-        </div>
-        <div className="patch hero-patch" aria-label="An example prediction question">
-          <p className="q">One line of your search changes. Does it still find the last item?</p>
-          <Snippet lines={[
-            { type: "ctx", text: "let high = list.length - 1;" },
-            { type: "del", text: "while (low <= high) {" },
-            { type: "add", text: "while (low < high) {" },
-            { type: "ctx", text: "  const mid = Math.floor((low + high) / 2);" },
-          ]} />
-          <p className="fine">An example of what you are asked. Yours will use the code you wrote.</p>
+      <section className="intro" aria-labelledby="hero-title">
+        <h1 id="hero-title">Your code is the examiner</h1>
+        <p className="lede">Paste any function. We change one line, you predict what happens, and your own code marks the answer.</p>
+        <p>Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
+        <div className="go">
+          <a className="pill" href="#/any">Defend any function</a>
+          <a className="more" href="#/practise">Practise with a broken app</a>
         </div>
       </section>
 
-      <section aria-labelledby="bench">
-        <h2 id="bench">Practice: repair a broken app, then defend the repair</h2>
-        <ol className="tickets">
-          {challenges.map((c) => {
-            const s = state.sessions[c.id];
-            return (
-              <li key={c.id}>
-                <a href={`#/fix/${c.id}`} className="ticket">
-                  <span className="grade"><b>{c.difficulty}</b><small>out of 10</small></span>
-                  <span className="body">
-                    <strong>{c.title}</strong>
-                    <q>{c.report}</q>
-                  </span>
-                  <span className="side">
-                    <Stars n={s?.stars ?? 0} />
-                    <small>{c.topic}</small>
-                    <small>About {c.minutes} minutes</small>
-                    <em>{!s ? "Start" : s.stars === 3 ? "Open again" : "Continue"}</em>
-                  </span>
-                </a>
-              </li>
-            );
-          })}
+      <section className="quiz" aria-labelledby="quiz-title">
+        <div className="stage">
+          <pre className="code" aria-label="A binary search, with one line changed">
+            <span className="line">{"while (low <"}<span className="gone" aria-hidden="true">=</span>{" high) {"}</span>
+            <span className="line">{"  const mid = Math.floor((low + high) / 2);"}</span>
+          </pre>
+        </div>
+        <h2 id="quiz-title">One line of your search changes. Does it still find the last item?</h2>
+        <div className="answers" role="group" aria-label="Your answer">
+          {["Yes", "No"].map((a) => (
+            <button key={a} type="button" aria-pressed={picked === a} onClick={() => setPicked(a)}>{a}</button>
+          ))}
+        </div>
+        <p className="said" aria-live="polite">
+          {picked === null ? "" : picked === answer
+            ? <><b>Right.</b> With {"<"} the loop stops before it checks the last item.</>
+            : <><b>Not quite.</b> Run it in your head: the loop stops before it checks the last item.</>}
+        </p>
+        <p className="note">Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
+      </section>
+
+      <section className="practice" aria-labelledby="practice-title">
+        <h2 id="practice-title">Practice: repair a broken app, then defend the repair</h2>
+        <Tiles />
+      </section>
+
+      <section className="stars-how" aria-labelledby="stars">
+        <h2 id="stars">How the stars work</h2>
+        <ol>
+          <li><Stars n={1} /><p>The reported problem is gone.</p></li>
+          <li><Stars n={2} /><p>Every other check passes too.</p></li>
+          <li><Stars n={3} /><p>You predicted your own code correctly, three out of three, against the clock.</p></li>
         </ol>
       </section>
 
-      <section className="how" aria-labelledby="stars">
-        <h2 id="stars">How the stars work</h2>
-        <dl>
-          <div><dt><Stars n={1} /></dt><dd>The reported problem is gone.</dd></div>
-          <div><dt><Stars n={2} /></dt><dd>Every other check passes too.</dd></div>
-          <div><dt><Stars n={3} /></dt><dd>You predicted your own code correctly, three out of three, against the clock.</dd></div>
-        </dl>
+      <section className="class" aria-labelledby="class-title">
+        <div className="box">
+          <h2 id="class-title">Working with a class?</h2>
+          <div className="go">
+            <a className="pill" href="#/join">Join a class</a>
+            <a className="pill" href="#/teach">Teach a class</a>
+          </div>
+        </div>
       </section>
     </main>
   );
