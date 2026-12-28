@@ -1,10 +1,12 @@
 // The hidden trap in copied App.tsx code: copy button and Ctrl+C carry it, the editor never shows it,
 // a paste back removes it, cut is not trapped, and the instructor's checkbox turns it off. Run `npm run build` first.
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ok, read, root, start } from "./lib.mjs";
 
 const { url, visitor, watch, end } = await start(4201);
-const shots = "C:/Users/Asus/AppData/Local/Temp/claude/s/163475277279/scratchpad/trap";
+const shots = process.env.SHOTS || join(tmpdir(), "code-dojo-trap");
 mkdirSync(shots, { recursive: true });
 const context = await visitor();
 const page = watch(await context.newPage());
