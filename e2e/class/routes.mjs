@@ -18,7 +18,7 @@ const routes = [
   ["#/join", "Join your class"],
   ["#/join/ABCD2345", "Join your class"],
   ["#/class", "No class yet"],
-  ["#/class/a1", "This page is not ready yet."],
+  ["#/class/a1", "Join the class again to continue."],
   ["#/library", "The library is not ready yet"],
   ["#/library/loops-sum?topic=loops&level=1", "The library is not ready yet"],
 ];
