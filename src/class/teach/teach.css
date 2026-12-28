@@ -26,3 +26,6 @@
   .teach td { border: 0; padding: .3rem .75rem }
   .teach td[data-label]::before { content: attr(data-label); display: block; font-weight: 700; font-size: .85rem; color: var(--soft) }
 }
+
+.teach-account{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;max-width:100%}
+@media(max-width:760px){.teach-account button{min-height:44px}}
