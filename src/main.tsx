@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource/atkinson-hyperlegible/400.css";
@@ -12,7 +12,13 @@ import { Defend } from "./ui/Defend";
 import { Instructor } from "./ui/Instructor";
 import { Any } from "./ui/Any";
 import { Recover } from "./ui/Recover";
+import { StorageNotice } from "./ui/StorageNotice";
 import { openElsewhere, useStore } from "./store";
+import { ready as libraryReady } from "./library/ready";
+
+// The class area and the library are loaded only when their routes open.
+const ClassArea = lazy(() => import("./class"));
+const Library = lazy(() => import("./library"));
 
 /** While a prediction round is open in one tab, the code would give its answers away in another. */
 function RoundOpen() {
@@ -40,7 +46,10 @@ function App() {
     const timer = setTimeout(() => tick((n) => n + 1), state.open!.until - Date.now() + 50);
     return () => clearTimeout(timer);
   }, [state.open]);
-  const [, page, id] = hash.split("/");
+  // `#/library/<id>?topic=loops` : the query is what follows the first `?`, and the path is split at `/`.
+  const [path, search = ""] = hash.split("?");
+  const segments = path.split("/").slice(1);
+  const [page, id] = segments;
   const challenge = id ? byId(id) : undefined;
   return (
     <>
@@ -50,13 +59,20 @@ function App() {
           <a href="#/" aria-current={!page ? "page" : undefined}>Home</a>
           <a href="#/any" aria-current={page === "any" ? "page" : undefined}>Defend any function</a>
           <a href="#/instructor" aria-current={page === "instructor" ? "page" : undefined}>Instructor demo</a>
+          {libraryReady && <a href="#/library" aria-current={page === "library" ? "page" : undefined}>Library</a>}
         </nav>
       </header>
-      {hidden && ["fix", "defend", "any"].includes(page) ? <RoundOpen />
-        : page === "any" ? <Any key={id ?? ""} link={id} />
-        : page === "fix" && challenge ? <Fix key={id} challenge={challenge} />
-        : page === "defend" && challenge ? <Defend key={id} challenge={challenge} />
-        : page === "instructor" ? <Instructor /> : <Home />}
+      <StorageNotice />
+      <Suspense fallback={<main className="defend"><p role="status">Loading...</p></main>}>
+        {hidden && ["fix", "defend", "any"].includes(page) ? <RoundOpen />
+          : page === "any" ? <Any key={id ?? ""} link={id} />
+          : page === "fix" && challenge ? <Fix key={id} challenge={challenge} />
+          : page === "defend" && challenge ? <Defend key={id} challenge={challenge} />
+          : page === "instructor" ? <Instructor />
+          : page === "library" ? <Library path={segments.slice(1)} query={new URLSearchParams(search)} />
+          : ["teach", "join", "class"].includes(page) ? <ClassArea segments={segments} />
+          : <Home />}
+      </Suspense>
     </>
   );
 }
@@ -65,4 +81,6 @@ function App() {
 const font = document.fonts?.load('14px "JetBrains Mono"') ?? Promise.resolve();
 Promise.race([font, new Promise((r) => setTimeout(r, 1000))]).catch(() => {}).then(() => {
   createRoot(document.getElementById("root")!).render(<StrictMode><Recover><App /></Recover></StrictMode>);
+  // Once the first page is up, the library loads in the background, if it is ready.
+  if (libraryReady) void import("./library");
 });
