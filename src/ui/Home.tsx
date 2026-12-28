@@ -31,9 +31,6 @@ export function Home() {
           <a className="pill" href="#/any">Defend any function</a>
           <a className="more" href="#/fix/saved">Start with a broken app</a>
         </div>
-      </section>
-
-      <section className="quiz" aria-labelledby="quiz-title">
         <div className="stage">
           <div className="code" role="img" aria-label="Code. let high = list.length - 1; The next line, while (low <= high), becomes while (low < high). Then const mid = Math.floor((low + high) / 2);">
             <p>let high = list.length - 1;</p>
@@ -41,6 +38,9 @@ export function Home() {
             <p>  const mid = Math.floor((low + high) / 2);</p>
           </div>
         </div>
+      </section>
+
+      <section className="quiz" aria-labelledby="quiz-title">
         <h2 id="quiz-title">One line of your search changes. Does it still find the last item?</h2>
         <div className="answers" role="group" aria-label="Your answer">
           <button type="button" aria-pressed={picked === "yes"} onClick={() => setPicked("yes")}>Yes, it still finds it</button>
@@ -59,7 +59,7 @@ export function Home() {
             The loop now stops when low and high meet, so the last item is never checked.
           </p>
         )}
-        <p className="note">An example of what you are asked. Yours will use the code you wrote.</p>
+        <p className="note first">An example of what you are asked. Yours will use the code you wrote.</p>
         <p className="note">Use any AI tool you like to write the code. The predictions are where you show that you understand it.</p>
       </section>
 
