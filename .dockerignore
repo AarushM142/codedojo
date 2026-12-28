@@ -1,0 +1,21 @@
+# Nothing secret, planning or local-only goes into the image. Settings come from the host at run time.
+.git
+.github
+.claude
+.env
+.env.*
+node_modules
+dist
+dist-server
+docs
+graphify-out
+e2e
+deploy
+screenshots
+public/*.zip
+*.zip
+competitor-reviews
+CLAUDE.md
+start.bat
+Dockerfile
+.dockerignore
