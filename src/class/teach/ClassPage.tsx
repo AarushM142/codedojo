@@ -192,7 +192,7 @@ function AssignmentRow({ a }: { a: AssignmentInfo }) {
       <td data-label="Title">{a.title}{a.closed && <span className="tag">Closed</span>}</td>
       <td data-label="Language">{a.lang === "js" ? "JavaScript" : "Python"}</td>
       <td data-label="Closes">{dateOf(a.closesAt)}</td>
-      <td><a className="button" href={`#/teach/assignment/${a.id}/edit`}>Edit</a></td>
+      <td><a className="button" href={`#/teach/assignment/${a.id}`} aria-label={`See results for ${a.title}`}>See results</a> <a className="button" href={`#/teach/assignment/${a.id}/edit`}>Edit</a></td>
     </tr>
   );
 }
