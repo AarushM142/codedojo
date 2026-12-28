@@ -1,6 +1,6 @@
 :root{
   --indigo:#14191c;--denim:#14191c;--cloth:#fff;--paper:#fff;--ink:#14191c;--soft:#56605f;--thread:#fff;--line:#cdd3d1;
-  --mist:#eff1f0;--accent:#d63a0a;--lit:#ff5a22;--shape:99px 0 0 99px;
+  --mist:#eff1f0;--accent:#d63a0a;--deep:#c43207;--lit:#ff5a22;--shape:99px 0 0 99px;
   --madder:#a62b23;--madder-pale:#fbe9e6;--leaf:#1d6b47;--leaf-pale:#e2f2ea;--turmeric:var(--accent);
   --display:"Spline Sans Variable",sans-serif;--body:"Spline Sans Variable",sans-serif;--code:"Spline Sans Mono Variable",monospace;
 }
@@ -231,6 +231,8 @@ input:not([type]),select,input[type=datetime-local],textarea{font:inherit;paddin
 .home .lead,.home h2{text-wrap:balance}
 .home .note.first{margin-top:28px}
 .home .more,.tiles .more{color:var(--accent);text-decoration:none;font-weight:600}
+/* On the grey panels the accent needs a darker shade to reach 4.5:1. */
+.tiles .more,.home .op{color:var(--deep)}
 .home a.more:hover,.home a.more:focus-visible,.tile:hover .more,.tile:focus-visible .more{text-decoration:underline;text-underline-offset:4px}
 nav{align-items:center}
 nav a{display:inline-flex;align-items:center;min-height:44px;border-bottom:0;position:relative}
