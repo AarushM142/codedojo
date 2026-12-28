@@ -60,6 +60,7 @@ export default function SignIn(_props: PageProps) {
       <h1>Sign in to Code Dojo</h1>
       <p className="lede">Use your Google account. There is no password to remember.</p>
       <button type="button" className="primary" disabled={busy} onClick={signIn}>Sign in with Google</button>
+      <p className="fine"><a href="#/instructor">Just looking? See a sample class</a></p>
       {notice && (notice.tone === "alert"
         ? <p className="compile" role="alert" tabIndex={-1} ref={alertRef}>{notice.text}</p>
         : <p role="status">{notice.text}</p>)}
