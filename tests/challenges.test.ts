@@ -158,6 +158,37 @@ describe("fixes written only for the checks fail", () => {
   });
 });
 
+const nameOf = (id: string, test: string) => suites[id].tests.find((t) => t.id === test)!.name;
+
+describe("the reason after a practice answer (AC-7.1)", () => {
+  it("undo: names the check that fails and what the code did", async () => {
+    const [q] = await round("saved", solved("saved"));
+    expect(q.kind).toBe("undo");
+    expect(q.why).toEqual([
+      expect.stringMatching(/^The checks were run with this change of yours undone\. (1 check|\d+ checks) failed\.$/),
+      `${q.answer.length === 1 ? "It was" : "The first was"} “${nameOf("saved", q.answer[0])}”: ${q.evidence[0].slice(nameOf("saved", q.answer[0]).length + 2).replace(/\.?$/, ".")}`,
+    ]);
+  });
+  it("change: keeps the sentence about the edit and adds what the run showed", async () => {
+    const q = (await round("saved", solved("saved"))).find((x) => x.kind === "change")!;
+    expect(q.why).toHaveLength(3);
+    expect(q.why![1]).toMatch(/^The checks were run with the changed line\./);
+    expect(q.why![2]).toContain(`“${nameOf("saved", q.answer[0])}”: `);
+  });
+  it("probe: says what the run of the scenario gave", async () => {
+    for (const [id, how] of [["cart", "The code above was run"], ["saved", "The steps in the question were carried out"]] as const) {
+      const q = (await round(id, solved(id))).find((x) => x.kind === "probe")!;
+      expect(q.why).toEqual([`${how} against your code as it is, with nothing changed.`, `Result: ${q.answer[0]}. That is the right answer for your version.`]);
+    }
+  });
+  it("a change that no check notices says so", async () => {
+    const files = swap(solved("saved"), "App.tsx", "export default function", "const spare = 1 + 1;\nexport default function");
+    const q = (await rebuild({ original: buggy("saved"), current: files, editable: ["App.tsx"], ...suites.saved }, ["change:App.tsx:const spare = 1 + 1;#1:5"]))[0]!;
+    expect(q.answer).toEqual(["none"]);
+    expect(q.why!.at(-1)).toBe("Every check still passed, so none of them notices this difference.");
+  });
+});
+
 describe("engine", () => {
   it("an unusual result is not always the last option", async () => {
     const places = [];

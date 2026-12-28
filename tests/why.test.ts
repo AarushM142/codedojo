@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRound } from "../src/engine/core";
 import { guard } from "../src/runner/compile";
+import { whyPlain } from "../src/engine/why";
 import { samples } from "../src/samples";
 import type { Question } from "../src/types";
 import { direct } from "./engine/direct";
@@ -29,11 +30,27 @@ describe("the reason after an answer", () => {
       "For binarySearch([2, 5, 8, 12, 16], 16), both versions took the same 11 steps first. Then yours ran “const mid = Math.floor((low + high) / 2)”, and the changed one ran “return -1”.",
     ]);
   });
-  it("every changed-line question in the samples has a reason, and a question about unchanged code has none", async () => {
+  it("every question in the samples has a reason", async () => {
     for (const s of samples) for (const q of await questionsOf(s.code, s.calls)) {
-      if (q.kind === "plain") expect(q.why).toBeUndefined();
-      else { expect(q.why).toHaveLength(2); expect(q.why!.join(" ")).not.toMatch(/undefined|__/); }
+      expect(q.why, q.kind).toHaveLength(2);
+      expect(q.why!.join(" ")).not.toMatch(/undefined|__/);
     }
+  });
+  it("unchanged code: says how far the call ran and where it ended", () => {
+    const step = (text: string, name = "1.1") => ({ name, text });
+    expect(whyPlain("f(1)", [step("const a = n;"), step("return a;", "2.1")])).toEqual([
+      "Nothing was changed for this question. The answer is what your own code did when it was run.",
+      "For f(1), it started 2 statements. The last one was “return a”.",
+    ]);
+    expect(whyPlain("f(1)", [step("return 1;")])[1]).toBe("For f(1), it started one statement: “return 1”.");
+    expect(whyPlain("f(1)", Array.from({ length: 5000 }, () => step("n++;")))[1]).toBe("For f(1), it started more than 4999 statements, too many to follow to the end.");
+    expect(whyPlain("f(1)", [])).toEqual([]);
+  });
+  it("binary search: the unchanged-code question is explained from its own run", async () => {
+    const q = (await questionsOf(samples[0].code, samples[0].calls)).find((x) => x.kind === "plain")!;
+    const call = q.id.slice("plain:".length);
+    const { out } = lines(samples[0].code, call);
+    expect(q.why![1].startsWith(`For ${call}, it started ${out.length} statements. The last one was “return `)).toBe(true);
   });
   it("sees two runs part inside one line", () => {
     const code = "function f(a, b) {\n  const n = a * 2;\n  if (n < b) return n; else return b;\n}";
