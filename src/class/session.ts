@@ -101,5 +101,14 @@ export async function teacherEmail(): Promise<string | null> {
 export async function teacherCall<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const token = await accessToken();
   if (!token) throw new ApiFailure(401, "sign_in", "Sign in again to continue.");
-  return call<T>(method, path, { token, body });
+  try {
+    return await call<T>(method, path, { token, body });
+  } catch (error) {
+    if (!(error instanceof ApiFailure) || error.code !== "sign_in") throw error;
+    // The API refused the session, so Supabase is asked for a new one. If it is dead, the client removes it and the menu
+    // corrects itself. If Supabase cannot be reached, the session is kept: a short loss of connection signs nobody out.
+    const { data } = await (await supabase()).auth.refreshSession();
+    if (!data.session) throw error;
+    return call<T>(method, path, { token: data.session.access_token, body });
+  }
 }

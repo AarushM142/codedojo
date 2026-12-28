@@ -619,6 +619,36 @@ const menuClassId = (await pool.query("select id from app.classes where name = '
   await context.close();
 }
 
+// The API refuses a session that still looks good in the browser. With the sign-in service cut off, the session is kept.
+// When the sign-in service says that it is dead, the session is removed and the menu corrects itself with no reload.
+{
+  const { context, page } = await newPage(1440);
+  await signIn(page);
+  const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*auth-token$/.test(k)).length);
+  const menuHas = (role, name) => page.locator("header.top nav").getByRole(role, { name, exact: true });
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*auth-token$/.test(k));
+    const session = JSON.parse(localStorage.getItem(key));
+    session.access_token = session.access_token.replace(/[^.]+$/, (signature) => signature.split("").reverse().join(""));
+    localStorage.setItem(key, JSON.stringify(session));
+  });
+  await page.route("**/auth/v1/token**", cut);
+  await page.goto(`${url}#/settings`);
+  await page.reload();
+  await page.goto(`${url}#/teach/class/${menuClassId}`);
+  await page.getByRole("link", { name: "Go to sign in" }).waitFor({ timeout: 60000 });
+  ok((await stored()) === 1 && (await menuHas("button", "Log out").count()) === 1, "a refused call keeps the session when the sign-in service cannot be reached");
+  await page.unroute("**/auth/v1/token**", cut);
+  await page.goto(`${url}#/settings`);
+  // A fresh page: the Supabase client waits a minute after a failed refresh before it tries again.
+  await page.reload();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.goto(`${url}#/teach/class/${menuClassId}`);
+  await menuHas("link", "Log in").waitFor({ timeout: 15000 });
+  ok((await stored()) === 0 && (await menuHas("button", "Log out").count()) === 0, "a session that the sign-in service says is dead is removed, and the menu offers Log in with no reload");
+  await context.close();
+}
+
 // The teacher's menu and settings on a phone: everything fits, and each target is at least 44 pixels high.
 {
   const { context, page } = await newPage(360);
@@ -644,9 +674,9 @@ const menuClassId = (await pool.query("select id from app.classes where name = '
   await context.close();
 }
 
-// Refusals the test causes on purpose: a failed exchange (400) and an old join code (404). Requests the test cut on
+// Refusals the test causes on purpose: a failed exchange (400), a refused session (401) and an old join code (404). Requests the test cut on
 // purpose show as net::ERR_FAILED, and only as many as `cuts` are set aside. Any other console error still fails the run.
-const REFUSED = /the server responded with a status of (400|404) /;
+const REFUSED = /the server responded with a status of (400|401|404) /;
 const CUT = /Failed to load resource: net::ERR_FAILED/;
 let cutLeft = cuts.length;
 for (let i = problems.length - 1; i >= 0; i--) {
