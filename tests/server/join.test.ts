@@ -404,6 +404,99 @@ describe("limits hold when requests arrive together (AC-2.5)", () => {
   });
 });
 
+describe("joining again with the saved token after the code changed (AC-2.2)", () => {
+  const bearerOf = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  it("continues as the same student with the new code and the saved token, without a name", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const { json } = await joinWith(app, cls.code, "Replaced Code Student");
+    const newCode = randomCode(6);
+    await t.pool.query(`update app.classes set join_code = $2 where id = $1`, [cls.id, newCode]);
+    const before = await missRows();
+    const res = await postJoin(app, { browser: browserId(), joinCode: newCode }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(201);
+    const again = await res.json();
+    expect(again.token).toBe(json.token);
+    expect(again.student).toEqual(json.student);
+    expect(again.class).toEqual({ id: cls.id, name: "Class " + cls.code });
+    expect(await missRows()).toBe(before);
+  });
+
+  it("ignores the name when the saved token belongs to the class", async () => {
+    const app = appWith();
+    const cls = await seedClass();
+    const { json } = await joinWith(app, cls.code, "Original Name");
+    const res = await postJoin(app, { browser: browserId(), joinCode: cls.code, name: "Someone Else" }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(201);
+    expect((await res.json()).student.id).toBe(json.student.id);
+  });
+
+  it("refuses the old code even with the saved token, as a wrong code", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const { json } = await joinWith(app, cls.code, "Old Code Student");
+    await t.pool.query(`update app.classes set join_code = $2 where id = $1`, [cls.id, randomCode(6)]);
+    const res = await postJoin(app, { browser: browserId(), joinCode: cls.code }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(400);
+    const withName = await postJoin(app, { browser: browserId(), joinCode: cls.code, name: "Old Code Student" }, randomAddress(), bearerOf(json.token));
+    expect(withName.status).toBe(404);
+    expect((await withName.json()).error.code).toBe("wrong_code");
+  });
+
+  it("does not let another class's token open this class, and follows the name rules instead", async () => {
+    const app = appWith();
+    const mine = await seedClass();
+    const theirs = await seedClass();
+    const { json } = await joinWith(app, theirs.code, "Other Class Student");
+    const noName = await postJoin(app, { browser: browserId(), joinCode: mine.code }, randomAddress(), bearerOf(json.token));
+    expect(noName.status).toBe(400);
+    const withName = await postJoin(app, { browser: browserId(), joinCode: mine.code, name: "Other Class Student" }, randomAddress(), bearerOf(json.token));
+    expect(withName.status).toBe(201);
+    const joined = await withName.json();
+    expect(joined.class.id).toBe(mine.id);
+    expect(joined.token).not.toBe(json.token);
+  });
+
+  it("treats a forged token like no token: a wrong code is counted, a right code without a name is a bad request", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const forged = bearerOf(randomBytes(32).toString("base64url"));
+    const before = await missRows();
+    const wrong = await postJoin(app, { browser: browserId(), joinCode: "FORGED", name: "Forger" }, randomAddress(), forged);
+    expect(wrong.status).toBe(404);
+    expect(await missRows()).toBe(before + 2);
+    const noName = await postJoin(app, { browser: browserId(), joinCode: cls.code }, randomAddress(), forged);
+    expect(noName.status).toBe(400);
+    expect(await missRows()).toBe(before + 2);
+  });
+
+  it("refuses a saved token for an archived class with its own message", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const { json } = await joinWith(app, cls.code, "Archived Later");
+    await t.pool.query(`update app.classes set archived_at = $2 where id = $1`, [cls.id, clock]);
+    const res = await postJoin(app, { browser: browserId(), joinCode: cls.code }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(410);
+    expect((await res.json()).error.code).toBe("class_archived");
+  });
+
+  it("still applies the limits to a request with the saved token", async () => {
+    atClock("2026-12-28T12:00:00Z");
+    const app = appWith();
+    const cls = await seedClass();
+    const { json } = await joinWith(app, cls.code, "Limited Student");
+    const browser = browserId();
+    for (let i = 0; i < 10; i++) await joinWith(app, "LIM" + String(i).padStart(3, "0"), "Guess", browser);
+    const res = await postJoin(app, { browser, joinCode: cls.code }, randomAddress(), bearerOf(json.token));
+    expect(res.status).toBe(429);
+  });
+});
+
 describe("addresses and the sweep (AC-2.4, AC-2.5)", () => {
   it("counts IPv6 addresses by their first 64 bits", () => {
     expect(addressKey("2001:db8:1:2:aaaa::1")).toBe(addressKey("2001:db8:1:2:ffff:0:0:9"));

@@ -74,6 +74,14 @@ interface Refused { code: "wrong_code" | "bad_return_code"; message: string }
 const refused = (code: Refused["code"], message: string): Refused => ({ code, message });
 const isRefused = (value: Joined | Refused): value is Refused => "code" in value;
 
+const BAD_FIELD = "The request has a field that is missing, the wrong type or not allowed.";
+
+/** The student's token sent with a join, if any. A token that is not a student's is simply not matched. */
+function savedToken(c: Context): string | null {
+  const match = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "");
+  return match ? match[1].trim() : null;
+}
+
 const RETURN_CODE_REFUSED = "That return code is not valid. It may have expired or been used. Ask your instructor for a new one.";
 
 /** The join and `me` routes. Nothing here stores a token or a return code in clear. */
@@ -89,10 +97,11 @@ export function joinRoutes(deps: Deps) {
 
   app.post("/join", async (c) => {
     const input = await read(c);
-    const codeShape = input.joinCode !== undefined && input.name !== undefined && input.returnCode === undefined;
+    const saved = savedToken(c);
+    const codeShape = input.joinCode !== undefined && (input.name !== undefined || saved !== null) && input.returnCode === undefined;
     const returnShape = input.returnCode !== undefined && input.joinCode === undefined && input.name === undefined;
     if (!codeShape && !returnShape) {
-      fail("bad_request", "The request has a field that is missing, the wrong type or not allowed.");
+      fail("bad_request", BAD_FIELD);
     }
 
     const at = deps.now();
@@ -163,13 +172,24 @@ export function joinRoutes(deps: Deps) {
         [code],
       );
       if (!cls) {
+        if (input.name === undefined) fail("bad_request", BAD_FIELD);
         await recordMiss();
         return refused("wrong_code", "That code does not match a class. Check it with your instructor.");
       }
+      // A saved token of this class continues as its student: no name check, no new token, and no wrong try.
+      const [own] = saved
+        ? await db.query<{ id: string; name: string }>(
+          `select id, name from app.students where token_hash = $1 and class_id = $2`,
+          [hashSecret(saved), cls.id],
+        )
+        : [];
+      if (own && cls.archived) fail("class_archived", "This class is archived. Ask your instructor.");
+      if (own) return { token: saved!, student: { id: own.id, name: own.name }, class: { id: cls.id, name: cls.name } };
+      if (input.name === undefined) fail("bad_request", BAD_FIELD);
       if (cls.archived) fail("class_archived", "This class is archived. Ask your instructor.");
 
       const token = newToken();
-      const name = input.name!;
+      const name = input.name;
       const [student] = await db.query<{ id: string }>(
         `insert into app.students (class_id, name, name_key, token_hash, created_at)
          values ($1, $2, $3, $4, $5)

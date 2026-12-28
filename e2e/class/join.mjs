@@ -33,6 +33,8 @@ await migrate(pool);
 const OPEN = "ABCDE2";
 const ARCHIVED = "ARCHV2";
 const EMPTY = "EMPTY2";
+const REPLACED_OLD = "RPCD24";
+const REPLACED_NEW = "RPTW68";
 const RETURN = "K7M2P9QX4R";
 const insertClass = async (code, archived = false) => (await pool.query(
   `insert into app.classes (owner_id, name, join_code, archived_at) values (gen_random_uuid(), $1, $2, $3) returning id`,
@@ -41,6 +43,7 @@ const insertClass = async (code, archived = false) => (await pool.query(
 const classId = await insertClass(OPEN);
 await insertClass(ARCHIVED, true);
 await insertClass(EMPTY);
+await insertClass(REPLACED_OLD);
 await pool.query(`insert into app.assignments (class_id, title, lang, calls) values ($1, 'Open sums', 'js', '{"sum([1, 2])","sum([])"}')`, [classId]);
 await pool.query(
   `insert into app.assignments (class_id, title, lang, calls, closes_at) values ($1, 'Closed sums', 'js', '{"sum([1, 2])","sum([])"}', now() - interval '1 day')`,
@@ -125,6 +128,25 @@ const submit = (page) => page.getByRole("button", { name: /^(Join class|Joining\
   const closed = page.locator(".ticket[aria-disabled='true']", { hasText: "Closed sums" });
   ok((await closed.count()) === 1 && (await closed.innerText()).includes("Closed"), "a closed assignment is shown as Closed and is not a link");
   await shot(page, "join-1440-joined");
+  await context.close();
+}
+
+// --- The instructor replaces the class code: the same browser joins with the new code and keeps its student.
+{
+  const { context, page } = await newPage(1440);
+  await openJoin(page, `#/join/${REPLACED_OLD}`);
+  await fill(page, "Your name", "Ivy Replace");
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  const before = await count(`select count(*)::int as n from app.students where name = 'Ivy Replace'`);
+  await pool.query(`update app.classes set join_code = $1 where join_code = $2`, [REPLACED_NEW, REPLACED_OLD]);
+  await page.goto(url);
+  await openJoin(page, `#/join/${REPLACED_NEW}`);
+  await fill(page, "Your name", "Ivy Replace");
+  await submit(page);
+  await page.getByRole("heading", { name: "Your assignments" }).waitFor();
+  const after = await count(`select count(*)::int as n from app.students where name = 'Ivy Replace'`);
+  ok(before === 1 && after === 1 && (await statusText(page)).includes("You stay signed in as Ivy Replace"), "after a code change, the same browser continues as the same student with the new code");
   await context.close();
 }
 

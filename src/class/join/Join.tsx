@@ -3,7 +3,7 @@ import { call, ApiFailure } from "../client";
 import type { Joined, Me } from "../api";
 import type { PageProps } from "../index";
 import { OpenAssignments } from "./ClassHome";
-import { browserId, forget, savedFor, saveJoin, type SavedClass } from "./student";
+import { browserId, currentClass, forget, savedFor, saveJoin, type SavedClass } from "./student";
 import "./join.css";
 
 // The join may have been saved before the reply was lost. A retry then finds the name taken, so the message says what to do.
@@ -50,7 +50,8 @@ export default function Join({ segments }: PageProps) {
       }
       const reply = returnMode
         ? await call<Joined>("POST", "/join", { body: { browser: browserId(), returnCode: returnCode.trim() } })
-        : await call<Joined>("POST", "/join", { body: { browser: browserId(), joinCode: wanted, name: name.trim() } });
+        // The saved token lets a student whose class code was replaced keep their student. The server accepts it only for that class.
+        : await call<Joined>("POST", "/join", { token: currentClass()?.token, body: { browser: browserId(), joinCode: wanted, name: name.trim() } });
       const entry: SavedClass = {
         classId: reply.class.id,
         className: reply.class.name,
