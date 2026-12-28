@@ -50,8 +50,12 @@ async function inTurn(list) {
   for (const file of list) done.push(await runOne(file));
   return done;
 }
-const [apart, together] = await Promise.all([inTurn(files.filter(sharesPort)), Promise.all(files.filter((f) => !sharesPort(f)).map(runOne))]);
-const results = [...together, ...apart].sort((a, b) => a.name.localeCompare(b.name));
+// The board test times a page (AC-4.5), so it runs on its own after the rest, not against them.
+const timed = (file) => relative(dir, file).replaceAll("\\", "/") === "class/board.mjs";
+const rest = files.filter((f) => !timed(f));
+const [apart, together] = await Promise.all([inTurn(rest.filter(sharesPort)), Promise.all(rest.filter((f) => !sharesPort(f)).map(runOne))]);
+const alone = await inTurn(files.filter(timed));
+const results = [...together, ...apart, ...alone].sort((a, b) => a.name.localeCompare(b.name));
 let failed = 0;
 for (const { name, code, output } of results) {
   console.log(`\n=== e2e/${name} (${code === 0 ? "passed" : `failed, exit ${code}`}) ===`);
