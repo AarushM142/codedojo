@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { ApiFailure, call } from "../client";
+import { ApiFailure } from "../client";
 import type { StudentWork } from "../api";
+import { teacherCall } from "../session";
 
-const fetchWork = (assignmentId: string, studentId: string) => call<StudentWork>("GET", `/assignments/${assignmentId}/students/${studentId}`);
+const fetchWork = (assignmentId: string, studentId: string) => teacherCall<StudentWork>("GET", `/assignments/${assignmentId}/students/${studentId}`);
 
 const statusWords: Record<StudentWork["rounds"][number]["status"], string> = {
   open: "Open now",
@@ -66,7 +67,7 @@ export default function StudentDetail({ segments, load = fetchWork }: { segments
       {work.rounds.map((round) => (
         <section key={round.n}>
           <h2>Round {round.n}</h2>
-          <p>{statusWords[round.status]}.{round.size > 0 ? ` ${round.right} of ${round.size} right.` : ""}</p>
+          <p>{statusWords[round.status]}.{round.size > 0 ? ` ${round.size === 2 ? "Short round: " : ""}${round.right} of ${round.size} right.` : ""}</p>
           <pre className="code">{round.code}</pre>
           {round.answers.map((answer) => (
             <article key={answer.index}>

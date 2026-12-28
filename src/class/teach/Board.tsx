@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiFailure, call } from "../client";
-import type { Board as BoardData, BoardRow, RoundScore, VerdictKey } from "../api";
+import { ApiFailure } from "../client";
+import type { Board as BoardData, BoardRow, VerdictKey } from "../api";
+import { teacherCall } from "../session";
+import { boardCsv, downloadCsv, roundText } from "./export";
 import "./board.css";
 
 /** Asks again this often while the page is visible (AC-4.2). */
@@ -8,7 +10,8 @@ const EVERY_MS = 3000;
 /** A request with no reply after this long counts as offline, and the next ask goes ahead. */
 const LIMIT_MS = 5000;
 
-const fetchBoard = (assignmentId: string) => call<BoardData>("GET", `/assignments/${assignmentId}/board`);
+/** The board as the signed-in instructor. Without a session the reply is `sign_in`. */
+const fetchBoard = (assignmentId: string) => teacherCall<BoardData>("GET", `/assignments/${assignmentId}/board`);
 
 /** Settles with the request, or as offline when it has not answered in time. A late answer is ignored. */
 function withLimit<T>(request: Promise<T>, ms: number): Promise<T> {
@@ -28,11 +31,11 @@ const colourOf = (verdict: VerdictKey) =>
 /** Verdicts that need a conversation with the student. */
 const needsTalk = (verdict: VerdictKey) => verdict === "failed" || verdict === "not_questionable" || verdict === "partly";
 
-const roundText = (score: RoundScore | null) =>
-  score === null ? "None yet" : score.size === 2 ? `Short round: ${score.right} of 2` : `${score.right} of 3`;
-
-const detailText = (score: RoundScore) =>
+const detailText = (score: NonNullable<BoardRow["first"]>) =>
   `Round ${score.n}: ${score.right} of ${score.size} right${score.size === 2 ? " (short round)" : ""}.`;
+
+/** A file name from the assignment title: letters and digits, joined by dashes. */
+const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "board";
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -41,6 +44,11 @@ const signature = (row: BoardRow) => JSON.stringify([row.verdict, row.first, row
 
 /** The teacher's board for one assignment. `load` is the API call; a test can pass its own. */
 export default function Board({ segments, load = fetchBoard }: { segments: string[]; load?: (assignmentId: string) => Promise<BoardData> }) {
+  // A new assignment starts with a fresh page: the rows, the open rows and the offline state of the last one are not kept.
+  return <BoardView key={segments[2] ?? ""} segments={segments} load={load} />;
+}
+
+function BoardView({ segments, load }: { segments: string[]; load: (assignmentId: string) => Promise<BoardData> }) {
   const assignmentId = segments[2] ?? "";
   const [data, setData] = useState<BoardData | null>(null);
   const [replyAt, setReplyAt] = useState<string | null>(null);
@@ -106,7 +114,7 @@ export default function Board({ segments, load = fetchBoard }: { segments: strin
       {data ? <p className="lede">Worst first. {rows.filter((row) => needsTalk(row.verdict)).length} of {rows.length} need a conversation.</p> : null}
       <p className="fine">This shows what the defence did and did not show. It does not prove that a student cheated.</p>
 
-      {!data && !failure ? <p role="status">Loading the board...</p> : null}
+      {!data && !failure ? <p className="state" role="status">Loading the board...</p> : null}
 
       {failure ? (
         <div className="compile" role="alert">
@@ -117,12 +125,16 @@ export default function Board({ segments, load = fetchBoard }: { segments: strin
         </div>
       ) : null}
 
-      {data && rows.length === 0 ? <p>No students have joined yet. Share the class code.</p> : null}
+      {data && rows.length === 0 ? <p className="state">No students have joined yet. Share the class code.</p> : null}
 
       {data && rows.length > 0 ? (
         <>
           <p className="fine">Updated {clock(replyAt ?? "")}. Refreshes every 3 seconds.</p>
           {news > 0 ? <p role="status">{news} new results.</p> : null}
+          <p className="actions">
+            <a href={`#/teach/assignment/${assignmentId}/sheets`}>Viva sheets</a>
+            <button type="button" onClick={() => downloadCsv(`${slug(data.assignment.title)}.csv`, boardCsv(data))}>Download CSV</button>
+          </p>
           <div className="scroll" role="region" aria-label="Students" tabIndex={0}>
             <table>
               <thead>
