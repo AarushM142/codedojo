@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, updateSession, verdict } from "../src/store";
+import { getState, isOwnText, markerName, mutate, noteCopy, notePaste, openElsewhere, originals, putRounds, releaseRound, roundsOf, sessionOf, signalsOf, startRound, unsaved, updateSession, verdict } from "../src/store";
 import { ownRows } from "../src/proof";
 import type { Round } from "../src/types";
 
@@ -90,5 +90,19 @@ describe("several tabs", () => {
     expect(openElsewhere(getState())).toBe(false);
     releaseRound();
     expect(getState().open).toBeNull();
+  });
+});
+
+describe("storage that is full", () => {
+  it("a change that cannot be saved is kept in memory and reported, until a later write succeeds", () => {
+    expect(unsaved()).toBe(false);
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    run(); run();
+    expect(unsaved()).toBe(true);
+    expect(sessionOf("saved").runs).toBe(2);
+    full.mockRestore();
+    run();
+    expect(unsaved()).toBe(false);
+    expect(JSON.parse(localStorage[KEY]).sessions.saved.runs).toBe(3);
   });
 });

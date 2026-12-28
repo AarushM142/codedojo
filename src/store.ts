@@ -40,6 +40,7 @@ let state = empty;
 let blocked = false;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 /** Another tab may have written since we last looked, so storage is the truth and this copy is not. */
 function reread() {
@@ -59,12 +60,15 @@ export const getState = () => state;
 export function mutate(change: (s: State) => Partial<State>) {
   reread();
   state = { ...state, ...change(state) };
-  // Storage full or blocked: keep working in memory.
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { blocked = true; }
+  // Storage full or blocked: keep working in memory, until a write succeeds again.
+  try { localStorage.setItem(KEY, JSON.stringify(state)); blocked = false; } catch { blocked = true; }
   tell();
 }
 export const setState = (next: Partial<State>) => mutate(() => next);
-export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, getState);
+export const useStore = () => useSyncExternalStore(subscribe, getState);
+/** True while the latest work is only in this page, because the browser would not store it. */
+export const unsaved = () => blocked;
+export const useUnsaved = () => useSyncExternalStore(subscribe, unsaved);
 
 export const originals = (id: string): FileMap => Object.fromEntries(byId(id)!.files.map((f) => [f.name, f.source]));
 

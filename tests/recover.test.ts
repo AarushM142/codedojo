@@ -1,9 +1,10 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { finished, getState, KEY, mutate, originals, sessionOf } from "../src/store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { finished, getState, KEY, mutate, originals, sessionOf, updateSession } from "../src/store";
 import { ownRows } from "../src/proof";
 import { Recover } from "../src/ui/Recover";
+import { StorageNotice } from "../src/ui/StorageNotice";
 
 vi.mock("../src/sandbox", () => ({ runJob: () => { throw new Error("not used here"); } }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,4 +41,48 @@ it("an error while drawing shows a way back instead of an empty page", () => {
   expect(host.textContent).toContain("lost its files");
   act(() => root.unmount());
   quiet.mockRestore();
+});
+
+describe("storage that is full", () => {
+  const fill = () => vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+  /** Draws the node and returns it with what each press of a download button saves. */
+  const draw = (node: ReturnType<typeof createElement>) => {
+    const host = document.createElement("div"), root = createRoot(host), files: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL = (b) => { files.push(b as Blob); return "blob:x"; };
+    URL.revokeObjectURL = () => {};
+    act(() => root.render(node));
+    const press = async () => {
+      act(() => [...host.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Download"))!.click());
+      return JSON.parse(await files.at(-1)!.text());
+    };
+    return { host, root, press };
+  };
+  const type = (text: string) => act(() => updateSession("saved", (s) => ({ files: { ...s.files, "App.tsx": text } })));
+  afterEach(() => { vi.restoreAllMocks(); mutate(() => ({})); });
+
+  it("the student is told, and the download holds the work that could not be saved", async () => {
+    const { host, root, press } = draw(createElement(StorageNotice));
+    type("// saved");
+    expect(host.textContent).toBe("");
+    const full = fill();
+    type("// only in memory");
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("not saved");
+    expect((await press()).sessions.saved.files["App.tsx"]).toBe("// only in memory");
+    full.mockRestore();
+    type("// saved again");
+    expect(host.textContent).toBe("");
+    act(() => root.unmount());
+  });
+  it("after a crash, the page does not promise the work is saved, and offers the newer copy", async () => {
+    type("// old copy");
+    fill();
+    type("// only in memory");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken = () => { throw new Error("lost its files"); };
+    const { host, root, press } = draw(createElement(Recover, null, createElement(Broken)));
+    expect(host.textContent).not.toContain("still in this browser");
+    expect((await press()).sessions.saved.files["App.tsx"]).toBe("// only in memory");
+    act(() => root.unmount());
+  });
 });
