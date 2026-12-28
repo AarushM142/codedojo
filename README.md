@@ -6,7 +6,7 @@ AI tools are allowed for writing the code. The predictions are where a student s
 
 ## Run it
 
-Needs Node 22 or newer. No keys, accounts or services.
+Needs Node 24 (24.15 or newer). The packages also accept 22.22.2 or newer 22, and 26 or newer. The app described here needs no keys, accounts or services.
 
 ```
 npm install
@@ -92,14 +92,23 @@ A student presses **Download my defence** and sends the file. The instructor dro
 - **No login.** Anyone who opens the instructor page sees it. It is a demo.
 - **Not tested with students.** Difficulty ratings and minutes are estimates. Tested in Chromium only.
 
-The next steps are Python, then checks on a server that runs code in isolated containers, then links to learning platforms.
+## Planned, not shipped
+
+Nothing in this list works yet. Everything above describes the browser app.
+
+- Classes: instructor sign-in, join codes, questions and marking on a server, and a live class board. This is being built.
+- A practice library and Python.
+- Links to learning platforms.
+- A paid department plan at $3 per student per course, in US dollars. What it adds is not yet decided, and the app takes no payments.
 
 ## Third-party software
 
-Runtime: React and React DOM (MIT), CodeMirror 6 and Lezer (MIT), Sucrase (MIT), Acorn and acorn-walk (MIT), jsdiff (BSD-3-Clause).
+Used by the app today: React and React DOM (MIT), CodeMirror 6 and Lezer, including `@codemirror/*` and `@lezer/highlight` (MIT), Sucrase (MIT), Acorn and acorn-walk (MIT), jsdiff, the `diff` package (BSD-3-Clause).
 
 Fonts, through Fontsource: Bricolage Grotesque, Atkinson Hyperlegible, JetBrains Mono (OFL-1.1).
 
-Development: Vite, Vitest, esbuild, jsdom (MIT), TypeScript and Playwright (Apache-2.0).
+Installed for the class release and Python, which have not shipped: Hono and `@hono/node-server` (MIT), Zod (MIT), node-postgres, the `pg` package (MIT), jose (MIT), `@supabase/supabase-js` (MIT), `@codemirror/lang-python` (MIT), Pyodide (MPL-2.0).
+
+Development: Vite, `@vitejs/plugin-react`, Vitest, esbuild, jsdom, tsx, Deno, embedded-postgres (MIT), TypeScript and Playwright (Apache-2.0), axe-core (MPL-2.0), and the type packages `@types/node`, `@types/pg`, `@types/react` and `@types/react-dom` (MIT).
 
 AI coding tools were used to help build this project.
