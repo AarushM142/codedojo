@@ -23,25 +23,26 @@ export interface AppOptions {
   dist?: string;
 }
 
-/** Every reply gets these. The browser's own policy allows inline scripts, which the practice sandbox needs. */
+/** The policy and headers of ARCHITECTURE.md, "Security headers". The sandboxed frame inherits the policy, so it must allow inline and eval scripts. */
 function securityHeaders(supabaseUrl: string): MiddlewareHandler {
   const connect = new URL(supabaseUrl).origin;
   const policy = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self' data:",
     `connect-src 'self' ${connect}`,
     "object-src 'none'",
-    "base-uri 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
   return async (c, next) => {
     c.header("Content-Security-Policy", policy);
+    c.header("Strict-Transport-Security", "max-age=31536000");
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
-    c.header("X-Frame-Options", "DENY");
     await next();
   };
 }

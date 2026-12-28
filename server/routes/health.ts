@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Deps } from "../deps";
+import { python } from "../python";
 
 /** GET /api/health (AC-8.4) and GET /api/config. Both are public. */
 export function healthRoutes(deps: Deps) {
@@ -13,7 +14,8 @@ export function healthRoutes(deps: Deps) {
   app.get("/config", (c) => c.json({
     supabaseUrl: deps.config.supabaseUrl,
     supabasePublishableKey: deps.config.supabasePublishableKey,
-    languages: deps.config.languages,
+    // Python is listed only when server/python.ts has it (F6).
+    languages: deps.config.languages.filter((lang) => lang !== "python" || python !== null),
   }));
   return app;
 }

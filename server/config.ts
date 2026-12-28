@@ -23,6 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, version = "dev"): AppConfig {
     trustProxy: env.TRUST_PROXY === "1",
     port: Number(env.PORT ?? 8787),
     version,
-    languages: ["js"],
+    // Which of these are served is decided by server/python.ts (see routes/health.ts).
+    languages: ["js", "python"],
   };
 }
