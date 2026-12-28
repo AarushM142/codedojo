@@ -34,6 +34,7 @@ await page.getByRole("button", { name: "Lock in my prediction" }).click();
 ok(await page.getByText("Not what happened").isVisible() && (await page.locator(".option.truth").innerText()).includes("The old reason goes away"), "0:40 the wrong guess is shown beside what really fails");
 
 // 0:50 Now any function.
+await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Practise" }).click();
 await page.getByRole("link", { name: "Defend any function" }).first().click();
 await page.getByRole("button", { name: "Binary search" }).click();
 await page.getByRole("button", { name: "Ask me three questions" }).click();

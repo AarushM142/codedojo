@@ -48,10 +48,13 @@ for (const name of ["Practise", "Teach a class", "Join a class"]) {
   ok(!!box && box.x >= 0 && box.x + box.width <= 375, `the "${name}" link is visible inside 375px`);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
+// Each page load starts a new list of resources, so the scripts are collected after every route that is opened.
+const seen = new Set();
 for (const [route, words] of routes) {
   await page.goto(`${url}${route}`);
   await page.getByText(words, { exact: false }).waitFor({ timeout: 10000 });
   ok((await page.locator("main").count()) === 1 && (await page.locator("header.top").count()) === 1, `${route} shows its stub inside the page header`);
+  for (const s of await scripts()) seen.add(s);
 }
 // The code in the address fills the class code field, which holds 6 characters.
 await page.goto(`${url}#/join/ABCD2345`);
@@ -73,12 +76,12 @@ for (let i = 0; i < tileCount; i++) {
 }
 await page.goto(url);
 await page.getByRole("heading", { name: "Your code is the examiner" }).waitFor();
-await page.getByRole("button", { name: "Yes", exact: true }).click();
-ok(await page.getByText("Not quite.", { exact: false }).isVisible(), "the example question says Yes is not quite right");
-await page.getByRole("button", { name: "No", exact: true }).click();
-ok(await page.getByText("Right.", { exact: false }).isVisible(), "the example question answers No correctly");
+await page.getByRole("button", { name: "Yes, it still finds it", exact: true }).click();
+ok(await page.getByText("Not this time.", { exact: false }).isVisible(), "the example question says Yes is not this time");
+await page.getByRole("button", { name: "No, it misses the last item", exact: true }).click();
+ok(await page.getByText("Correct.", { exact: false }).isVisible(), "the example question answers No correctly");
 // Vite names the chunk after its first file, so the class area is "class-<hash>.js" and the library "library-<hash>.js".
-const loaded = (await scripts()).filter((s) => !before.has(s));
+const loaded = [...seen].filter((s) => !before.has(s));
 ok(![...before].some((s) => /\/class-/.test(s)), "the home page does not load the class area");
 ok(loaded.some((s) => /\/class-/.test(s)), "the class area loads when a class route opens");
 ok(loaded.some((s) => /\/library-/.test(s)), "the library loads when its route opens");
